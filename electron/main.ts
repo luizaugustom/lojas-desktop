@@ -95,7 +95,7 @@ function startContingencySyncJob(): void {
     if (contingencySyncInProgress) return;
     contingencySyncInProgress = true;
     try {
-      const apiBaseUrl = process.env.VITE_API_URL || 'https://api.montshop.app';
+      const apiBaseUrl = process.env.VITE_API_URL || 'https://api-montshop-icde3.ondigitalocean.app';
       const token = readStoredAuthToken();
       if (!token) return;
 

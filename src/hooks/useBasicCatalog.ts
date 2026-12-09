@@ -54,7 +54,7 @@ export type BasicCatalogFilters = {
   limit?: number;
 };
 
-const API_BASE_URL = ((import.meta.env.VITE_API_URL as string | undefined) ?? 'https://api.montshop.app')
+const API_BASE_URL = ((import.meta.env.VITE_API_URL as string | undefined) ?? 'https://api-montshop-icde3.ondigitalocean.app')
   .replace(/\/+$/, '');
 
 async function fetcher<T>(path: string): Promise<T> {
