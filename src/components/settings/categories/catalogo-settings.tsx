@@ -21,7 +21,7 @@ export interface CatalogoSettingsProps {
   onNavigate?: (route: string) => void;
 }
 
-const PUBLIC_SITE_URL = (import.meta.env.VITE_PUBLIC_SITE_URL || 'https://montshop.app').replace(
+const PUBLIC_SITE_URL = (import.meta.env.VITE_PUBLIC_SITE_URL || 'https://montshop.montsoftwares.com').replace(
   /\/+$/,
   '',
 );
