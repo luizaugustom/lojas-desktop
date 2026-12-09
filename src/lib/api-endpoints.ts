@@ -33,7 +33,14 @@ export const productApi = {
   stats: () => api.get('/product/stats'),
   lowStock: (threshold?: number) => api.get('/product/low-stock', { params: { threshold } }),
   expiring: (days?: number) => api.get('/product/expiring', { params: { days } }),
-  categories: () => api.get('/product/categories'),
+  categories: (params?: { companyId?: string }) =>
+    api.get('/product/categories', { params }),
+  createCategory: (data: { name: string }, params?: { companyId?: string }) =>
+    api.post('/product/categories', data, { params }),
+  updateCategory: (id: string, data: { name: string }, params?: { companyId?: string }) =>
+    api.patch(`/product/categories/${id}`, data, { params }),
+  deleteCategory: (id: string, params?: { companyId?: string }) =>
+    api.delete(`/product/categories/${id}`, { params }),
   byBarcode: (barcode: string) => api.get(`/product/barcode/${barcode}`),
   get: (id: string) => api.get(`/product/${id}`),
   update: (id: string, data: any) => api.patch(`/product/${id}`, data),
@@ -50,6 +57,7 @@ export const customerApi = {
   create: (data: any) => api.post('/customer', data),
   list: (params?: { page?: number; limit?: number; search?: string; companyId?: string }) =>
     api.get('/customer', { params }),
+  byCpfCnpj: (cpfCnpj: string) => api.get(`/customer/cpf-cnpj/${cpfCnpj}`),
   get: (id: string) => api.get(`/customer/${id}`),
   update: (id: string, data: any) => api.patch(`/customer/${id}`, data),
   delete: (id: string, params?: any) => api.delete(`/customer/${id}`, { params }),
@@ -84,8 +92,24 @@ export const sellerApi = {
 
 export const saleApi = {
   create: (data: any) => api.post('/sale', data),
-  list: (params?: { page?: number; limit?: number; startDate?: string; endDate?: string; sellerId?: string }) =>
-    api.get('/sale', { params }),
+  list: (params?: {
+    page?: number;
+    limit?: number;
+    startDate?: string;
+    endDate?: string;
+    sellerId?: string;
+    clientName?: string;
+    clientCpfCnpj?: string;
+    paymentMethod?: string;
+    withoutRealFiscal?: boolean;
+  }) => api.get('/sale', { params }),
+  mySales: (params?: {
+    page?: number;
+    limit?: number;
+    startDate?: string;
+    endDate?: string;
+    withoutRealFiscal?: boolean;
+  }) => api.get('/sale/my-sales', { params }),
   get: (id: string) => api.get(`/sale/${id}`),
   reprint: (id: string) => api.post(`/sale/${id}/reprint`),
   getPrintContent: (id: string) => api.get(`/sale/${id}/print-content`),

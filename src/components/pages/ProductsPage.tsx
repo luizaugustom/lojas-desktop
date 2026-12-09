@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Search, AlertTriangle, HelpCircle, Download, ChevronDown, FileSpreadsheet, FileText } from 'lucide-react';
+import { Plus, Search, AlertTriangle, HelpCircle, Download, ChevronDown, FileSpreadsheet, FileText, Tags } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
@@ -18,6 +18,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useDateRange } from '../../hooks/useDateRange';
 import { ProductsTable } from '../products/products-table';
 import { ProductDialog } from '../products/product-dialog';
+import { CategoriesManagementModal } from '../products/categories-management-modal';
 import { ProductLossDialog } from '../product-losses/product-loss-dialog';
 import { AddStockDialog } from '../products/add-stock-dialog';
 import { ProductFilters } from '../products/product-filters';
@@ -35,6 +36,7 @@ export default function ProductsPage() {
   const { queryKeyPart } = useDateRange();
   const [search, setSearch] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [categoriesModalOpen, setCategoriesModalOpen] = useState(false);
   const [lossDialogOpen, setLossDialogOpen] = useState(false);
   const [addStockDialogOpen, setAddStockDialogOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -410,17 +412,23 @@ export default function ProductsPage() {
         </div>
         <div className="flex items-center gap-2">
           {canManageProducts && (
-            <Button 
-              onClick={handleCreate}
-              disabled={planUsage?.usage.products.max ? planUsage.usage.products.current >= planUsage.usage.products.max : false}
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              Novo Produto
-              {planUsage?.usage.products.percentage != null &&
-                planUsage.usage.products.percentage >= 90 && (
-                <AlertTriangle className="ml-2 h-4 w-4 text-yellow-500" />
-              )}
-            </Button>
+            <>
+              <Button variant="outline" onClick={() => setCategoriesModalOpen(true)}>
+                <Tags className="mr-2 h-4 w-4" />
+                Categorias
+              </Button>
+              <Button
+                onClick={handleCreate}
+                disabled={planUsage?.usage.products.max ? planUsage.usage.products.current >= planUsage.usage.products.max : false}
+              >
+                <Plus className="mr-2 h-4 w-4" />
+                Novo Produto
+                {planUsage?.usage.products.percentage != null &&
+                  planUsage.usage.products.percentage >= 90 && (
+                  <AlertTriangle className="ml-2 h-4 w-4 text-yellow-500" />
+                )}
+              </Button>
+            </>
           )}
           {canExportProducts && (
             <DropdownMenu>
@@ -488,11 +496,17 @@ export default function ProductsPage() {
       />
 
       {canManageProducts && (
-        <ProductDialog
-          open={dialogOpen}
-          onClose={handleClose}
-          product={selectedProduct}
-        />
+        <>
+          <ProductDialog
+            open={dialogOpen}
+            onClose={handleClose}
+            product={selectedProduct}
+          />
+          <CategoriesManagementModal
+            open={categoriesModalOpen}
+            onOpenChange={setCategoriesModalOpen}
+          />
+        </>
       )}
       <ProductLossDialog
         open={lossDialogOpen}

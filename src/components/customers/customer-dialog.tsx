@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-hot-toast';
+import { Loader2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -9,6 +10,8 @@ import { Label } from '../ui/label';
 import { useAuth } from '../../hooks/useAuth';
 import { handleApiError } from '../../lib/handleApiError';
 import { customerSchema } from '../../lib/validations';
+import { customerApi } from '../../lib/api-endpoints';
+import { formatCPFCNPJ } from '../../lib/utils';
 import type { Customer, CreateCustomerDto } from '../../types';
 
 interface CustomerDialogProps {
@@ -17,86 +20,201 @@ interface CustomerDialogProps {
   customer?: Customer | null;
 }
 
+function mapCustomerToForm(c: any, fallbackCpfCnpj?: string): CreateCustomerDto {
+  return {
+    name: c.name || '',
+    email: c.email || '',
+    phone: c.phone || '',
+    cpfCnpj: formatCPFCNPJ(c.cpfCnpj || fallbackCpfCnpj || ''),
+    stateRegistration: c.stateRegistration || '',
+    street: c.street || c.address?.street || '',
+    number: c.number || c.address?.number || '',
+    complement: c.complement || c.address?.complement || '',
+    district: c.district || c.address?.neighborhood || '',
+    city: c.city || c.address?.city || '',
+    state: c.state || c.address?.state || '',
+    zipCode: c.zipCode || c.address?.zipCode || '',
+  };
+}
+
+function formatZipCode(value: string) {
+  const numbers = value.replace(/\D/g, '').slice(0, 8);
+  if (numbers.length <= 5) return numbers;
+  return `${numbers.slice(0, 5)}-${numbers.slice(5)}`;
+}
+
+function formatPhone(value: string) {
+  const numbers = value.replace(/\D/g, '').slice(0, 11);
+  if (numbers.length <= 2) return numbers;
+  if (numbers.length <= 6) return `(${numbers.slice(0, 2)}) ${numbers.slice(2)}`;
+  return `(${numbers.slice(0, 2)}) ${numbers.slice(2, 7)}-${numbers.slice(7)}`;
+}
+
+async function fetchCnpjFromBrasilApi(cnpjDigits: string) {
+  const response = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpjDigits}`);
+  if (!response.ok) {
+    throw new Error('CNPJ não encontrado na Receita');
+  }
+  return response.json();
+}
+
 export function CustomerDialog({ open, onClose, customer }: CustomerDialogProps) {
   const [loading, setLoading] = useState(false);
-  const isEditing = !!customer;
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [foundCustomerId, setFoundCustomerId] = useState<string | null>(null);
+  const lookupRef = useRef(0);
+  const isEditing = !!customer || !!foundCustomerId;
+  const editingId = customer?.id || foundCustomerId || null;
   const { api } = useAuth();
-
-  const formatPhone = (value: string) => {
-    const numbers = value.replace(/\D/g, '');
-    if (numbers.length <= 2) {
-      return numbers;
-    } else if (numbers.length <= 6) {
-      return `(${numbers.slice(0, 2)}) ${numbers.slice(2)}`;
-    } else {
-      return `(${numbers.slice(0, 2)}) ${numbers.slice(2, 7)}-${numbers.slice(7, 11)}`;
-    }
-  };
-
-  const formatZipCode = (value: string) => {
-    const numbers = value.replace(/\D/g, '');
-    if (numbers.length <= 5) {
-      return numbers;
-    } else {
-      return `${numbers.slice(0, 5)}-${numbers.slice(5, 8)}`;
-    }
-  };
-
-  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const formatted = formatPhone(e.target.value);
-    e.target.value = formatted;
-  };
-
-  const handleZipCodeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const formatted = formatZipCode(e.target.value);
-    e.target.value = formatted;
-  };
 
   const {
     register,
     handleSubmit,
     formState: { errors },
     reset,
+    getValues,
+    watch,
   } = useForm<CreateCustomerDto>({
     resolver: zodResolver(customerSchema),
   });
 
+  const cpfCnpjValue = watch('cpfCnpj');
+
   useEffect(() => {
+    if (!open) {
+      setFoundCustomerId(null);
+      setLookupLoading(false);
+      return;
+    }
+
     if (customer) {
-      reset({
-        name: customer.name,
-        email: customer.email,
-        phone: customer.phone,
-        cpfCnpj: customer.cpfCnpj,
-        street: customer.address?.street,
-        number: customer.address?.number,
-        complement: customer.address?.complement,
-        city: customer.address?.city,
-        state: customer.address?.state,
-        zipCode: customer.address?.zipCode,
-      });
+      setFoundCustomerId(null);
+      reset(mapCustomerToForm(customer));
     } else {
+      setFoundCustomerId(null);
       reset({
         name: '',
         email: '',
         phone: '',
         cpfCnpj: '',
+        stateRegistration: '',
         street: '',
         number: '',
         complement: '',
+        district: '',
         city: '',
         state: '',
         zipCode: '',
       });
     }
-  }, [customer, reset]);
+  }, [customer, open, reset]);
+
+  useEffect(() => {
+    if (!open || customer) return;
+
+    const digits = (cpfCnpjValue || '').replace(/\D/g, '');
+    if (digits.length !== 11 && digits.length !== 14) {
+      setFoundCustomerId(null);
+      return;
+    }
+
+    const currentLookup = ++lookupRef.current;
+    const timer = setTimeout(async () => {
+      setLookupLoading(true);
+      try {
+        const { data } = await customerApi.byCpfCnpj(digits);
+        if (currentLookup !== lookupRef.current) return;
+
+        const formData = mapCustomerToForm(data, digits);
+        reset({
+          ...getValues(),
+          ...formData,
+          cpfCnpj: formatCPFCNPJ(digits),
+        });
+        setFoundCustomerId(data.id);
+        toast.success('Cliente encontrado — dados preenchidos');
+      } catch (error: any) {
+        if (currentLookup !== lookupRef.current) return;
+        setFoundCustomerId(null);
+
+        const status = error?.response?.status;
+        if (status && status !== 404) {
+          handleApiError(error, { showToast: false });
+        }
+
+        if (digits.length === 14) {
+          try {
+            const cnpjData = await fetchCnpjFromBrasilApi(digits);
+            if (currentLookup !== lookupRef.current) return;
+
+            const phoneRaw = `${cnpjData.ddd_telefone_1 || ''}`.replace(/\D/g, '');
+            const streetType = cnpjData.descricao_tipo_de_logradouro
+              ? `${cnpjData.descricao_tipo_de_logradouro} `
+              : '';
+            reset({
+              ...getValues(),
+              cpfCnpj: formatCPFCNPJ(digits),
+              name: cnpjData.razao_social || cnpjData.nome_fantasia || getValues('name') || '',
+              email: cnpjData.email || getValues('email') || '',
+              phone: phoneRaw ? formatPhone(phoneRaw) : getValues('phone') || '',
+              stateRegistration: '',
+              street: `${streetType}${cnpjData.logradouro || ''}`.trim() || getValues('street') || '',
+              number: cnpjData.numero || getValues('number') || '',
+              complement: cnpjData.complemento || getValues('complement') || '',
+              district: cnpjData.bairro || getValues('district') || '',
+              city: cnpjData.municipio || getValues('city') || '',
+              state: cnpjData.uf || getValues('state') || '',
+              zipCode: cnpjData.cep ? formatZipCode(String(cnpjData.cep)) : getValues('zipCode') || '',
+            });
+            toast.success('Dados do CNPJ preenchidos automaticamente');
+          } catch {
+            // Silencioso: usuário preenche manualmente
+          }
+        }
+      } finally {
+        if (currentLookup === lookupRef.current) {
+          setLookupLoading(false);
+        }
+      }
+    }, 450);
+
+    return () => clearTimeout(timer);
+  }, [cpfCnpjValue, open, customer, reset, getValues]);
+
+  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    e.target.value = formatPhone(e.target.value);
+  };
+
+  const handleCpfCnpjChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const digits = e.target.value.replace(/\D/g, '').slice(0, 14);
+    e.target.value = formatCPFCNPJ(digits);
+  };
+
+  const handleZipCodeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    e.target.value = formatZipCode(e.target.value);
+  };
 
   const onSubmit = async (data: CreateCustomerDto) => {
     setLoading(true);
     try {
-      if (isEditing) {
+      const ieRaw = data.stateRegistration?.trim() || '';
+      const stateRegistration =
+        ieRaw.toUpperCase() === 'ISENTO' ? 'ISENTO' : ieRaw;
+      const indIEDest: 1 | 2 | 9 = !stateRegistration
+        ? 9
+        : stateRegistration === 'ISENTO'
+          ? 2
+          : 1;
+
+      const customerData: CreateCustomerDto = {
+        ...data,
+        stateRegistration,
+        indIEDest,
+      };
+
+      if (isEditing && editingId) {
         try {
-          await api.patch(`/customer/${customer!.id}`, data);
+          await api.patch(`/customer/${editingId}`, customerData);
           toast.success('Cliente atualizado com sucesso!');
           onClose();
         } catch (error: any) {
@@ -107,7 +225,7 @@ export function CustomerDialog({ open, onClose, customer }: CustomerDialogProps)
           }
         }
       } else {
-        await api.post('/customer', data);
+        await api.post('/customer', customerData);
         toast.success('Cliente criado com sucesso!');
         onClose();
       }
@@ -124,12 +242,44 @@ export function CustomerDialog({ open, onClose, customer }: CustomerDialogProps)
         <DialogHeader>
           <DialogTitle className="text-foreground">{isEditing ? 'Editar Cliente' : 'Novo Cliente'}</DialogTitle>
           <DialogDescription className="text-muted-foreground">
-            {isEditing ? 'Atualize as informações do cliente' : 'Preencha os dados do novo cliente'}
+            {isEditing
+              ? 'Atualize as informações do cliente'
+              : 'Informe o CPF/CNPJ para buscar e preencher os dados automaticamente'}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
+            <div className="col-span-2 space-y-2">
+              <Label htmlFor="cpfCnpj" className="text-foreground">
+                CPF/CNPJ
+              </Label>
+              <div className="relative">
+                <Input
+                  id="cpfCnpj"
+                  placeholder="000.000.000-00 ou 00.000.000/0000-00"
+                  maxLength={18}
+                  {...register('cpfCnpj')}
+                  onChange={(e) => {
+                    handleCpfCnpjChange(e);
+                    register('cpfCnpj').onChange(e);
+                  }}
+                  disabled={loading || !!customer}
+                  className="text-foreground pr-9"
+                  autoFocus={!customer}
+                />
+                {lookupLoading && (
+                  <Loader2 className="absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+                )}
+              </div>
+              {errors.cpfCnpj && <p className="text-sm text-destructive">{errors.cpfCnpj.message}</p>}
+              {!customer && (
+                <p className="text-xs text-muted-foreground">
+                  Ao completar CPF ou CNPJ, buscamos o cliente cadastrado (e dados do CNPJ na Receita).
+                </p>
+              )}
+            </div>
+
             <div className="col-span-2 space-y-2">
               <Label htmlFor="name" className="text-foreground">
                 Nome *
@@ -165,17 +315,35 @@ export function CustomerDialog({ open, onClose, customer }: CustomerDialogProps)
               {errors.phone && <p className="text-sm text-destructive">{errors.phone.message}</p>}
             </div>
 
-            <div className="col-span-2 space-y-2">
-              <Label htmlFor="cpfCnpj" className="text-foreground">
-                CPF/CNPJ
+            <div className="space-y-2">
+              <Label htmlFor="stateRegistration" className="text-foreground">
+                Inscrição Estadual
               </Label>
-              <Input id="cpfCnpj" {...register('cpfCnpj')} disabled={loading} className="text-foreground" />
-              {errors.cpfCnpj && <p className="text-sm text-destructive">{errors.cpfCnpj.message}</p>}
+              <Input
+                id="stateRegistration"
+                placeholder="Número da IE ou ISENTO"
+                maxLength={20}
+                {...register('stateRegistration')}
+                disabled={loading}
+                className="text-foreground"
+                onChange={(e) => {
+                  e.target.value = e.target.value.toUpperCase();
+                  register('stateRegistration').onChange(e);
+                }}
+              />
+              <p className="text-xs text-muted-foreground">
+                Usada na NF-e. Deixe vazio se não contribuinte; informe ISENTO se isento.
+              </p>
+              {errors.stateRegistration && (
+                <p className="text-sm text-destructive">{errors.stateRegistration.message}</p>
+              )}
             </div>
 
             <div className="col-span-2 mt-6">
               <h3 className="text-lg font-medium text-foreground mb-4">Endereço</h3>
-              <p className="text-sm text-muted-foreground mb-2">Para emissão de boletos, é necessário CPF/CNPJ e endereço completo (logradouro, número, bairro, cidade, estado, CEP).</p>
+              <p className="text-sm text-muted-foreground mb-2">
+                Para emissão de boletos e NF-e, é necessário CPF/CNPJ e endereço completo (logradouro, número, bairro, cidade, estado, CEP).
+              </p>
             </div>
 
             <div className="space-y-2">
@@ -230,6 +398,20 @@ export function CustomerDialog({ open, onClose, customer }: CustomerDialogProps)
             </div>
 
             <div className="space-y-2">
+              <Label htmlFor="district" className="text-foreground">
+                Bairro
+              </Label>
+              <Input
+                id="district"
+                placeholder="Centro"
+                {...register('district')}
+                disabled={loading}
+                className="text-foreground"
+              />
+              {errors.district && <p className="text-sm text-destructive">{errors.district.message}</p>}
+            </div>
+
+            <div className="space-y-2">
               <Label htmlFor="complement" className="text-foreground">
                 Complemento
               </Label>
@@ -242,7 +424,7 @@ export function CustomerDialog({ open, onClose, customer }: CustomerDialogProps)
             <Button type="button" variant="outline" onClick={onClose} disabled={loading} className="text-foreground">
               Cancelar
             </Button>
-            <Button type="submit" disabled={loading}>
+            <Button type="submit" disabled={loading || lookupLoading}>
               {loading ? 'Salvando...' : isEditing ? 'Atualizar' : 'Criar'}
             </Button>
           </DialogFooter>
@@ -251,4 +433,3 @@ export function CustomerDialog({ open, onClose, customer }: CustomerDialogProps)
     </Dialog>
   );
 }
-

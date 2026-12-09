@@ -292,7 +292,8 @@ export default function CashClosurePage() {
         openingDate: toLocalISOString(),
       });
       toast.success('Caixa aberto com sucesso!');
-      refetchCurrent();
+      await refetchCurrent();
+      await refetchStats();
       setOpeningAmount(0);
     } catch (error) {
       handleApiError(error);
@@ -381,6 +382,7 @@ export default function CashClosurePage() {
       }
 
       await refetchCurrent().catch(() => undefined);
+      await refetchStats().catch(() => undefined);
       if (showHistory) {
         await refetchHistory().catch(() => undefined);
       }

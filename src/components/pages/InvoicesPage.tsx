@@ -15,7 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { Switch } from '../ui/switch';
 import { handleApiError } from '@/lib/handleApiError';
 import { formatCurrency, formatDateTime, downloadFile, getBlobErrorMessage } from '@/lib/utils';
-import { fiscalApi, customerApi } from '@/lib/api-endpoints';
+import { fiscalApi, customerApi, saleApi } from '@/lib/api-endpoints';
 import { AcquirerCnpjSelect } from '../ui/acquirer-cnpj-select';
 import { isValidCPF, isValidCNPJ, isValidCPFOrCNPJ } from '@/lib/validations';
 import { InvoiceHelpModal } from '../invoices/InvoiceHelpModal';
@@ -85,8 +85,11 @@ export default function InvoicesPage() {
   // Opção de vincular a uma venda existente OU preencher dados manualmente
   const [emissionMode, setEmissionMode] = useState<'sale' | 'manual'>('sale');
   const [saleId, setSaleId] = useState('');
+  const [eligibleSalesPage, setEligibleSalesPage] = useState(1);
+  const eligibleSalesPageSize = 20;
   
   // Dados do destinatário
+  const [manualCustomerId, setManualCustomerId] = useState('');
   const [recipientType, setRecipientType] = useState<'cpf' | 'cnpj'>('cpf');
   const [recipientDocument, setRecipientDocument] = useState('');
   const [recipientName, setRecipientName] = useState('');
@@ -213,14 +216,71 @@ export default function InvoicesPage() {
     enabled: productSearchOpen,
   });
 
-  const { data: boletoCustomersData } = useQuery({
-    queryKey: ['customers-boleto-nfe', user?.companyId],
+  type NfeCustomerOption = {
+    id: string;
+    name: string;
+    cpfCnpj?: string | null;
+    email?: string | null;
+    phone?: string | null;
+    stateRegistration?: string | null;
+    zipCode?: string | null;
+    street?: string | null;
+    number?: string | null;
+    complement?: string | null;
+    district?: string | null;
+    city?: string | null;
+    state?: string | null;
+  };
+
+  const { data: nfeCustomersData } = useQuery({
+    queryKey: ['customers-nfe-emit', user?.companyId],
     queryFn: async () => {
       const res = await customerApi.list({ limit: 500, companyId: user?.companyId ?? undefined });
-      return res.data as { data?: { id: string; name: string; cpfCnpj?: string }[] };
+      const raw = res.data as { customers?: NfeCustomerOption[]; data?: NfeCustomerOption[] };
+      return (raw?.customers ?? raw?.data ?? []) as NfeCustomerOption[];
     },
     enabled: emitOpen && !!user?.companyId,
   });
+
+  const nfeCustomers = nfeCustomersData ?? [];
+
+  // Vendas sem NF-e/NFC-e real para emissão vinculada
+  const {
+    data: eligibleSalesData,
+    isLoading: isLoadingEligibleSales,
+    isFetching: isFetchingEligibleSales,
+  } = useQuery({
+    queryKey: ['sales-without-real-fiscal', eligibleSalesPage, eligibleSalesPageSize],
+    queryFn: async () => {
+      const res = await saleApi.list({
+        page: eligibleSalesPage,
+        limit: eligibleSalesPageSize,
+        withoutRealFiscal: true,
+      });
+      return res.data as {
+        sales?: Array<{
+          id: string;
+          saleDate?: string;
+          clientName?: string | null;
+          clientCpfCnpj?: string | null;
+          total?: number | string;
+          seller?: { id: string; name: string } | null;
+        }>;
+        total?: number;
+        totalPages?: number;
+        page?: number;
+      };
+    },
+    enabled: emitOpen && emissionMode === 'sale',
+  });
+
+  const eligibleSales = eligibleSalesData?.sales ?? [];
+  const eligibleSalesTotalPages = Math.max(1, eligibleSalesData?.totalPages ?? 1);
+  const selectedSale = eligibleSales.find((s) => s.id === saleId) ?? null;
+  const saleNeedsRecipient = Boolean(
+    selectedSale &&
+      (!selectedSale.clientName?.trim() || !selectedSale.clientCpfCnpj?.trim()),
+  );
 
   // Protege rota: empresa ou vendedor com nfeEmissionEnabled
   const canAccessInvoices = user?.role === 'empresa' || (user?.role === 'vendedor' && user?.nfeEmissionEnabled === true);
@@ -322,11 +382,42 @@ export default function InvoicesPage() {
   const isProductSelected = (productId: string) =>
     selectedProducts.some((p) => p.id === productId);
 
+  const fillRecipientFromCustomer = (customer: NfeCustomerOption) => {
+    const docDigits = (customer.cpfCnpj || '').replace(/\D/g, '');
+    setRecipientType(docDigits.length === 14 ? 'cnpj' : 'cpf');
+    setRecipientDocument(customer.cpfCnpj || '');
+    setRecipientName(customer.name || '');
+    setRecipientEmail(customer.email || '');
+    setRecipientPhone(customer.phone || '');
+    setRecipientStateRegistration(customer.stateRegistration || '');
+    setRecipientZipCode(customer.zipCode || '');
+    setRecipientStreet(customer.street || '');
+    setRecipientNumber(customer.number || '');
+    setRecipientComplement(customer.complement || '');
+    setRecipientDistrict(customer.district || '');
+    setRecipientCity(customer.city || '');
+    setRecipientState((customer.state || '').toUpperCase());
+  };
+
+  const handleManualCustomerSelect = (customerId: string) => {
+    if (!customerId || customerId === '_') {
+      setManualCustomerId('');
+      return;
+    }
+    setManualCustomerId(customerId);
+    const customer = nfeCustomers.find((c) => c.id === customerId);
+    if (customer) {
+      fillRecipientFromCustomer(customer);
+    }
+  };
+
   const openEmitDialog = (type: 'nfe') => {
     setEmitType(type);
     // Reset todos os campos
     setEmissionMode('sale');
     setSaleId('');
+    setEligibleSalesPage(1);
+    setManualCustomerId('');
     setRecipientType('cpf');
     setRecipientDocument('');
     setRecipientName('');
@@ -365,13 +456,83 @@ export default function InvoicesPage() {
     setEmitOpen(true);
   };
 
+  const validateRecipientForNfe = (): boolean => {
+    const documentCleaned = recipientDocument.replace(/\D/g, '');
+    if (!documentCleaned || documentCleaned.length < 11) {
+      toast.error('Informe um CPF/CNPJ válido do destinatário');
+      return false;
+    }
+    if (recipientType === 'cpf') {
+      if (documentCleaned.length !== 11) {
+        toast.error('CPF deve ter 11 dígitos');
+        return false;
+      }
+      if (!isValidCPF(recipientDocument)) {
+        toast.error('CPF inválido. Verifique os dígitos verificadores');
+        return false;
+      }
+    }
+    if (recipientType === 'cnpj') {
+      if (documentCleaned.length !== 14) {
+        toast.error('CNPJ deve ter 14 dígitos');
+        return false;
+      }
+      if (!isValidCNPJ(recipientDocument)) {
+        toast.error('CNPJ inválido. Verifique os dígitos verificadores');
+        return false;
+      }
+    }
+    if (!recipientName.trim()) {
+      toast.error('Informe o nome do destinatário');
+      return false;
+    }
+    if (!recipientStreet.trim()) {
+      toast.error('Informe o endereço do destinatário');
+      return false;
+    }
+    if (!recipientDistrict.trim()) {
+      toast.error('Informe o bairro do destinatário');
+      return false;
+    }
+    if (!recipientCity.trim()) {
+      toast.error('Informe a cidade do destinatário');
+      return false;
+    }
+    if (!recipientState.trim() || recipientState.length !== 2) {
+      toast.error('Informe o estado (UF) do destinatário');
+      return false;
+    }
+    return true;
+  };
+
+  const buildRecipientPayload = () => ({
+    document: recipientDocument.replace(/\D/g, '') || undefined,
+    name: recipientName.trim() || undefined,
+    email: recipientEmail?.trim() || undefined,
+    phone: recipientPhone?.replace(/\D/g, '') || undefined,
+    stateRegistration: recipientStateRegistration.trim() || undefined,
+    address: {
+      zipCode: recipientZipCode?.replace(/\D/g, '') || undefined,
+      street: recipientStreet?.trim() || undefined,
+      number: recipientNumber?.trim() || undefined,
+      complement: recipientComplement?.trim() || undefined,
+      district: recipientDistrict?.trim() || undefined,
+      city: recipientCity?.trim() || undefined,
+      state: recipientState?.trim().toUpperCase() || undefined,
+    },
+  });
+
   const submitEmit = async () => {
     if (!emitType) return;
     
     // Validações básicas
     if (emissionMode === 'sale' && !saleId.trim()) {
-      toast.error('Informe o ID da venda');
+      toast.error('Selecione uma venda na lista');
       return;
+    }
+
+    if (emissionMode === 'sale' && saleNeedsRecipient) {
+      if (!validateRecipientForNfe()) return;
     }
 
     if (emitBoleto && !boletoCustomerId) {
@@ -380,51 +541,7 @@ export default function InvoicesPage() {
     }
     
     if (emissionMode === 'manual') {
-      // Validar CPF/CNPJ (remover formatação e verificar formato e dígitos verificadores)
-      const documentCleaned = recipientDocument.replace(/\D/g, '');
-      if (!documentCleaned || documentCleaned.length < 11) {
-        toast.error('Informe um CPF/CNPJ válido do destinatário');
-        return;
-      }
-      if (recipientType === 'cpf') {
-        if (documentCleaned.length !== 11) {
-          toast.error('CPF deve ter 11 dígitos');
-          return;
-        }
-        if (!isValidCPF(recipientDocument)) {
-          toast.error('CPF inválido. Verifique os dígitos verificadores');
-          return;
-        }
-      }
-      if (recipientType === 'cnpj') {
-        if (documentCleaned.length !== 14) {
-          toast.error('CNPJ deve ter 14 dígitos');
-          return;
-        }
-        if (!isValidCNPJ(recipientDocument)) {
-          toast.error('CNPJ inválido. Verifique os dígitos verificadores');
-          return;
-        }
-      }
-      
-      if (!recipientName.trim()) {
-        toast.error('Informe o nome do destinatário');
-        return;
-      }
-      
-      // Validação de endereço para NF-e (obrigatório pela Receita Federal)
-      if (!recipientStreet.trim()) {
-        toast.error('Informe o endereço do destinatário');
-        return;
-      }
-      if (!recipientCity.trim()) {
-        toast.error('Informe a cidade do destinatário');
-        return;
-      }
-      if (!recipientState.trim() || recipientState.length !== 2) {
-        toast.error('Informe o estado (UF) do destinatário');
-        return;
-      }
+      if (!validateRecipientForNfe()) return;
       
       if (items.length === 0 || !items[0].description.trim()) {
         toast.error('Adicione pelo menos um item');
@@ -480,30 +597,18 @@ export default function InvoicesPage() {
       if (emissionMode === 'sale') {
         // Emissão vinculada a uma venda
         payload.saleId = saleId.trim();
-        // Overrides opcionais do destinatário (IE, endereço, contato) e frete:
-        // venda é a fonte dos dados comerciais; modal pode complementar o fiscal.
+        // Venda sem cliente: recipient obrigatório. Com cliente: overrides opcionais.
         const documentCleanedSale = recipientDocument.replace(/\D/g, '');
-        if (documentCleanedSale || recipientName.trim() || recipientStateRegistration.trim()) {
-          payload.recipient = {
-            document: documentCleanedSale || undefined,
-            name: recipientName.trim() || undefined,
-            email: recipientEmail?.trim() || undefined,
-            phone: recipientPhone?.replace(/\D/g, '') || undefined,
-            stateRegistration: recipientStateRegistration.trim() || undefined,
-            address: {
-              zipCode: recipientZipCode?.replace(/\D/g, '') || undefined,
-              street: recipientStreet?.trim() || undefined,
-              number: recipientNumber?.trim() || undefined,
-              complement: recipientComplement?.trim() || undefined,
-              district: recipientDistrict?.trim() || undefined,
-              city: recipientCity?.trim() || undefined,
-              state: recipientState?.trim().toUpperCase() || undefined,
-            },
-          };
+        if (
+          saleNeedsRecipient ||
+          documentCleanedSale ||
+          recipientName.trim() ||
+          recipientStateRegistration.trim()
+        ) {
+          payload.recipient = buildRecipientPayload();
         }
       } else {
         // Emissão manual com dados completos
-        // Limpar formatação do documento (CPF/CNPJ)
         const documentCleaned = recipientDocument.replace(/\D/g, '');
 
         payload.recipient = {
@@ -948,19 +1053,243 @@ export default function InvoicesPage() {
 
             <TabsContent value="sale" className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="saleId">ID da Venda *</Label>
-                <Input
-                  id="saleId"
-                  placeholder="Ex.: 123"
-                  value={saleId}
-                  onChange={(e) => setSaleId(e.target.value)}
-                />
+                <Label>Venda sem NF-e/NFC-e autorizada *</Label>
                 <p className="text-xs text-muted-foreground">
-                  Informe o ID de uma venda existente para emitir a NF-e com os dados dela.
-                  Os campos abaixo complementam o frete; quantidade, preço e itens sempre vêm da
-                  venda.
+                  Inclui vendas sem nota e com erro de autorização. Itens e valores vêm da venda;
+                  o endereço do destinatário é preenchido pelo cadastro do cliente.
                 </p>
+                <div className="max-h-56 overflow-y-auto rounded-md border divide-y">
+                  {isLoadingEligibleSales || isFetchingEligibleSales ? (
+                    <div className="p-4 text-sm text-muted-foreground text-center">
+                      Carregando vendas...
+                    </div>
+                  ) : eligibleSales.length === 0 ? (
+                    <div className="p-4 text-sm text-muted-foreground text-center">
+                      Nenhuma venda sem NF-e/NFC-e
+                    </div>
+                  ) : (
+                    eligibleSales.map((sale) => {
+                      const selected = saleId === sale.id;
+                      return (
+                        <button
+                          key={sale.id}
+                          type="button"
+                          onClick={() => setSaleId(sale.id)}
+                          className={`w-full text-left px-3 py-2.5 transition-colors hover:bg-muted/60 ${
+                            selected ? 'bg-primary/10 ring-1 ring-inset ring-primary/40' : ''
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0 space-y-0.5">
+                              <p className="text-sm font-medium truncate">
+                                {sale.clientName?.trim() || 'Cliente não informado'}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {sale.saleDate ? formatDateTime(sale.saleDate) : '—'}
+                                {sale.clientCpfCnpj ? ` · ${sale.clientCpfCnpj}` : ''}
+                              </p>
+                              <p className="text-[11px] text-muted-foreground font-mono truncate">
+                                ID: {sale.id}
+                              </p>
+                            </div>
+                            <div className="text-sm font-semibold whitespace-nowrap">
+                              {formatCurrency(Number(sale.total ?? 0))}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+                {eligibleSalesTotalPages > 1 && (
+                  <div className="flex items-center justify-between pt-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={eligibleSalesPage <= 1 || isFetchingEligibleSales}
+                      onClick={() => setEligibleSalesPage((p) => Math.max(1, p - 1))}
+                    >
+                      Anterior
+                    </Button>
+                    <span className="text-xs text-muted-foreground">
+                      Página {eligibleSalesPage} de {eligibleSalesTotalPages}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={
+                        eligibleSalesPage >= eligibleSalesTotalPages || isFetchingEligibleSales
+                      }
+                      onClick={() => setEligibleSalesPage((p) => p + 1)}
+                    >
+                      Próxima
+                    </Button>
+                  </div>
+                )}
               </div>
+
+              {saleNeedsRecipient && (
+                <Card className="p-4">
+                  <h3 className="font-semibold mb-1">Dados do Destinatário *</h3>
+                  <p className="text-xs text-muted-foreground mb-4">
+                    Esta venda não tem cliente. Preencha o destinatário para emitir a NF-e.
+                    Itens e valores continuam vindo da venda.
+                  </p>
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label>Tipo de Documento *</Label>
+                        <Select
+                          value={recipientType}
+                          onValueChange={(v) => setRecipientType(v as 'cpf' | 'cnpj')}
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="cpf">CPF</SelectItem>
+                            <SelectItem value="cnpj">CNPJ</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="saleRecipientDocument">
+                          {recipientType === 'cpf' ? 'CPF' : 'CNPJ'} *
+                        </Label>
+                        <Input
+                          id="saleRecipientDocument"
+                          placeholder={
+                            recipientType === 'cpf' ? '000.000.000-00' : '00.000.000/0000-00'
+                          }
+                          value={recipientDocument}
+                          onChange={(e) => setRecipientDocument(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="saleRecipientName">Nome/Razão Social *</Label>
+                      <Input
+                        id="saleRecipientName"
+                        placeholder="Nome completo ou razão social"
+                        value={recipientName}
+                        onChange={(e) => setRecipientName(e.target.value)}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="saleRecipientEmail">Email</Label>
+                        <Input
+                          id="saleRecipientEmail"
+                          type="email"
+                          placeholder="email@exemplo.com"
+                          value={recipientEmail}
+                          onChange={(e) => setRecipientEmail(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="saleRecipientPhone">Telefone</Label>
+                        <Input
+                          id="saleRecipientPhone"
+                          placeholder="(00) 00000-0000"
+                          value={recipientPhone}
+                          onChange={(e) => setRecipientPhone(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="saleRecipientZipCode">CEP</Label>
+                        <Input
+                          id="saleRecipientZipCode"
+                          placeholder="00000-000"
+                          value={recipientZipCode}
+                          onChange={(e) => setRecipientZipCode(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-2 col-span-2">
+                        <Label htmlFor="saleRecipientStreet">Logradouro *</Label>
+                        <Input
+                          id="saleRecipientStreet"
+                          placeholder="Rua, Avenida, etc."
+                          value={recipientStreet}
+                          onChange={(e) => setRecipientStreet(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="saleRecipientNumber">Número</Label>
+                        <Input
+                          id="saleRecipientNumber"
+                          placeholder="123"
+                          value={recipientNumber}
+                          onChange={(e) => setRecipientNumber(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="saleRecipientComplement">Complemento</Label>
+                        <Input
+                          id="saleRecipientComplement"
+                          placeholder="Apto 101"
+                          value={recipientComplement}
+                          onChange={(e) => setRecipientComplement(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="saleRecipientDistrict">Bairro</Label>
+                        <Input
+                          id="saleRecipientDistrict"
+                          placeholder="Centro"
+                          value={recipientDistrict}
+                          onChange={(e) => setRecipientDistrict(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="saleRecipientState">UF *</Label>
+                        <Input
+                          id="saleRecipientState"
+                          placeholder="SC"
+                          maxLength={2}
+                          value={recipientState}
+                          onChange={(e) => setRecipientState(e.target.value.toUpperCase())}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="saleRecipientCity">Cidade *</Label>
+                      <Input
+                        id="saleRecipientCity"
+                        placeholder="Nome da cidade"
+                        value={recipientCity}
+                        onChange={(e) => setRecipientCity(e.target.value)}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="saleRecipientStateRegistration">
+                          Inscrição Estadual
+                        </Label>
+                        <Input
+                          id="saleRecipientStateRegistration"
+                          placeholder="000.000.000.000 ou ISENTO"
+                          value={recipientStateRegistration}
+                          onChange={(e) =>
+                            setRecipientStateRegistration(e.target.value.toUpperCase())
+                          }
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </Card>
+              )}
 
               <Card className="p-4">
                 <h3 className="font-semibold mb-4">Frete da NF-e</h3>
@@ -1020,6 +1349,30 @@ export default function InvoicesPage() {
               <Card className="p-4">
                 <h3 className="font-semibold mb-4">Dados do Destinatário</h3>
                 <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>Cliente cadastrado</Label>
+                    <Select
+                      value={manualCustomerId || '_'}
+                      onValueChange={handleManualCustomerSelect}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecionar cliente para preencher" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="_">Preencher manualmente</SelectItem>
+                        {nfeCustomers.map((c) => (
+                          <SelectItem key={c.id} value={c.id}>
+                            {c.name}
+                            {c.cpfCnpj ? ` · ${c.cpfCnpj}` : ''}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground">
+                      Selecione um cliente para preencher automaticamente nome, documento, endereço e IE.
+                    </p>
+                  </div>
+
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label>Tipo de Documento *</Label>
@@ -1530,7 +1883,7 @@ export default function InvoicesPage() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="_">Selecione...</SelectItem>
-                      {(boletoCustomersData?.data ?? []).map((c: any) => (
+                      {nfeCustomers.map((c) => (
                         <SelectItem key={c.id} value={c.id}>{c.name || c.cpfCnpj || c.id}</SelectItem>
                       ))}
                     </SelectContent>

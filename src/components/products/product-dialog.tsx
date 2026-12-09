@@ -18,6 +18,7 @@ import { Textarea } from '../ui/textarea';
 import { DatePicker } from '../ui/date-picker';
 import { ConfirmationModal } from '../ui/confirmation-modal';
 import { NCMSearchModal } from './ncm-search-modal';
+import { CategoryCombobox } from './category-combobox';
 import {
   Select,
   SelectContent,
@@ -654,7 +655,18 @@ export function ProductDialog({ open, onClose, product }: ProductDialogProps) {
 
             <div className="space-y-2">
               <Label htmlFor="category" className="text-foreground">Categoria</Label>
-              <Input id="category" {...register('category')} disabled={loading} className="text-foreground" />
+              <Controller
+                name="category"
+                control={control}
+                render={({ field }) => (
+                  <CategoryCombobox
+                    id="category"
+                    value={field.value || ''}
+                    onChange={field.onChange}
+                    disabled={loading}
+                  />
+                )}
+              />
               {errors.category && (
                 <p className="text-sm text-destructive">{errors.category.message}</p>
               )}

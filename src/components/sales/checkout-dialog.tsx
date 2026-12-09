@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-hot-toast';
-import { Trash2, Plus, AlertTriangle, X } from 'lucide-react';
+import { Trash2, Plus, AlertTriangle, X, ChevronDown, ChevronUp } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -31,9 +31,11 @@ import { printContent as printContentService } from '../../lib/print-service';
 import { getFriendlyPrintErrorMessage } from '../../lib/print-error-message';
 import { AcquirerCnpjSelect } from '../ui/acquirer-cnpj-select';
 import { CardBrandSelect } from '../ui/card-brand-select';
-import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
+import { Popover, PopoverAnchor, PopoverContent } from '../ui/popover';
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts';
 import { logger } from '@/lib/logger';
+import { getLastSelectedSellerId, setLastSelectedSellerId } from '../../lib/last-selected-seller';
+import { NfeSuccessModal, type NfeEmitidaResumo } from '../fiscal/nfe-success-modal';
 import type { CreateSaleDto, PaymentMethod, PaymentMethodDetail, InstallmentData, Seller, Customer } from '../../types';
 
 export interface InitialClientForCheckout {
@@ -80,8 +82,11 @@ export function CheckoutDialog({ open, onClose, initialClient, onSaleCreated }: 
   const [loadingFiscalConfig, setLoadingFiscalConfig] = useState(false);
   const [companyConfig, setCompanyConfig] = useState<{ maxInstallments?: number }>({ maxInstallments: 12 });
   const [emitOnlyNfe, setEmitOnlyNfe] = useState(false);
+  const [documentType, setDocumentType] = useState<'nfce' | 'nfe'>('nfce');
   const [emitBoleto, setEmitBoleto] = useState(false);
   const [boletoDueDate, setBoletoDueDate] = useState('');
+  const [nfeSuccessOpen, setNfeSuccessOpen] = useState(false);
+  const [nfeSuccessDoc, setNfeSuccessDoc] = useState<NfeEmitidaResumo | null>(null);
   // Cache do conteúdo de impressão para reimpressão
   const [cachedPrintContent, setCachedPrintContent] = useState<{ content: string | { storeCopy: string; customerCopy: string; isInstallmentSale: boolean }; type: string } | null>(null);
   const [currentPrintType, setCurrentPrintType] = useState<string | null>(null);
@@ -116,6 +121,7 @@ export function CheckoutDialog({ open, onClose, initialClient, onSaleCreated }: 
   const [customerSearchResults, setCustomerSearchResults] = useState<Customer[]>([]);
   const [customerSearchLoading, setCustomerSearchLoading] = useState(false);
   const [customerSearchOpen, setCustomerSearchOpen] = useState(false);
+  const [cscWarningExpanded, setCscWarningExpanded] = useState(false);
   const { items, discount, getTotal, getSubtotal, clearCart } = useCartStore();
   const { user, isAuthenticated, api } = useAuth();
   const queryClient = useQueryClient();
@@ -246,10 +252,12 @@ export function CheckoutDialog({ open, onClose, initialClient, onSaleCreated }: 
       setPendingPrintContent(null);
       setEmitBoleto(false);
       setBoletoDueDate('');
+      setDocumentType('nfce');
       // Resetar busca de clientes
       setCustomerSearchTerm('');
       setCustomerSearchResults([]);
       setCustomerSearchOpen(false);
+      setCscWarningExpanded(false);
     }
   }, [open]);
 
@@ -397,6 +405,11 @@ export function CheckoutDialog({ open, onClose, initialClient, onSaleCreated }: 
       }
       
       setSellers(validSellers);
+
+      const lastSellerId = getLastSelectedSellerId(user?.companyId);
+      if (lastSellerId && validSellers.some((seller: Seller) => seller.id === lastSellerId)) {
+        setSelectedSellerId(lastSellerId);
+      }
     } catch (error) {
       console.error('Erro ao carregar vendedores:', error);
       toast.error('Erro ao carregar lista de vendedores');
@@ -608,8 +621,15 @@ export function CheckoutDialog({ open, onClose, initialClient, onSaleCreated }: 
       {
         key: 'F7',
         handler: () => {
-          // Finalizar com NFC-e mock (sem SEFAZ)
-          if (!showInstallmentModal && !showCreditCardInstallmentModal && !loading && paymentDetails.length > 0) {
+          // Finalizar com NFC-e mock (sem SEFAZ) — só no fluxo NFC-e
+          if (
+            !emitOnlyNfe &&
+            documentType === 'nfce' &&
+            !showInstallmentModal &&
+            !showCreditCardInstallmentModal &&
+            !loading &&
+            paymentDetails.length > 0
+          ) {
             handleSubmit((data) => onSubmit(data, { forceMockNfce: true }))().catch(() => {});
           }
         },
@@ -971,10 +991,12 @@ export function CheckoutDialog({ open, onClose, initialClient, onSaleCreated }: 
       return;
     }
 
-    // Emissão somente NFe: cliente obrigatório
-    if (emitOnlyNfe) {
+    const willEmitNfe = emitOnlyNfe || documentType === 'nfe';
+
+    // Emissão NFe: cliente obrigatório
+    if (willEmitNfe) {
       if (!data.clientName?.trim() || !data.clientCpfCnpj?.trim()) {
-        toast.error('Para emissão somente NFe, informe o nome e CPF/CNPJ do cliente.');
+        toast.error('Para emitir NF-e, informe o nome e CPF/CNPJ do cliente.');
         return;
       }
       if (emitBoleto && !selectedCustomerId) {
@@ -1075,9 +1097,10 @@ export function CheckoutDialog({ open, onClose, initialClient, onSaleCreated }: 
         sellerId: selectedSellerId || undefined,
         ...(options?.forceMockNfce && { forceMockNfce: true }),
         // ATO DIAT 38/2020 — Art. 13 §único + Art. 4º §2º
-        ...(pdvCode && { pdvCode }),
-        ...(nfceSeries && { nfceSerie: nfceSeries }),
-        ...(emitOnlyNfe && {
+        ...(!willEmitNfe && pdvCode && { pdvCode }),
+        ...(!willEmitNfe && nfceSeries && { nfceSerie: nfceSeries }),
+        ...(!emitOnlyNfe && { documentType }),
+        ...(willEmitNfe && {
           emitBoleto: emitBoleto,
           boletoDueDate: emitBoleto && boletoDueDate ? boletoDueDate : undefined,
           boletoCustomerId: emitBoleto && selectedCustomerId ? selectedCustomerId : undefined,
@@ -1147,6 +1170,10 @@ export function CheckoutDialog({ open, onClose, initialClient, onSaleCreated }: 
       logger.log('[Checkout] Venda criada com sucesso:', saleId);
       toast.success('Venda realizada com sucesso!');
 
+      if (isCompany && selectedSellerId) {
+        setLastSelectedSellerId(user?.companyId, selectedSellerId);
+      }
+
       void queryClient.invalidateQueries({ queryKey: ['sales-history'] });
       void queryClient.invalidateQueries({ queryKey: ['sales-stats'] });
       void queryClient.invalidateQueries({ queryKey: ['net-profit'] });
@@ -1161,9 +1188,23 @@ export function CheckoutDialog({ open, onClose, initialClient, onSaleCreated }: 
         toast(saleData_resp.warning, { icon: '⚠️', duration: 5000 });
       }
 
-      // Resposta em modo NFe: não abrir fluxo de impressão NFC-e; boleto disponível em /boletos
+      // Resposta em modo NFe: abrir modal de exportação (DANFE/XML/e-mail)
       if (printType === 'nfe') {
-        toast.success('Venda registrada! O boleto está disponível em Boletos.');
+        const nfeDoc = saleData_resp?.nfeDocument;
+        if (nfeDoc?.id) {
+          setNfeSuccessDoc({
+            id: nfeDoc.id,
+            documentNumber: nfeDoc.documentNumber,
+            accessKey: nfeDoc.accessKey,
+            status: nfeDoc.status,
+            pdfUrl: nfeDoc.pdfUrl,
+            recipientEmail: null,
+            recipientName: data.clientName?.trim() || null,
+          });
+          setNfeSuccessOpen(true);
+        } else {
+          toast.success('Venda registrada! Consulte a nota em Notas Fiscais.');
+        }
         handlePrintComplete();
         return;
       }
@@ -1248,25 +1289,71 @@ export function CheckoutDialog({ open, onClose, initialClient, onSaleCreated }: 
 
             {/* ATO DIAT 38/2020 — Art. 14: alerta proativo de CSC faltando */}
             {isCompany && hasValidFiscalConfig !== false && (!fiscalConfig?.csc || !fiscalConfig?.idTokenCsc) && (
-              <div className="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-4">
-                <div className="flex items-start gap-3">
-                  <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400 mt-0.5 flex-shrink-0" />
-                  <div className="flex-1">
-                    <h4 className="text-sm font-semibold text-red-800 dark:text-red-200 mb-1">
-                      CSC não configurado — NFC-e pode falhar
-                    </h4>
-                    <p className="text-sm text-red-700 dark:text-red-300">
-                      O Código de Segurança do Contribuinte (CSC) e/ou ID do Token CSC não estão
-                      cadastrados. Sem eles, o QR Code da NFC-e não é gerado pela SEFAZ.
-                      Configure em <strong>Configurações → Dados Fiscais</strong> antes de emitir.
-                    </p>
-                  </div>
-                </div>
+              <div className="rounded border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 px-2 py-1">
+                <button
+                  type="button"
+                  onClick={() => setCscWarningExpanded((v) => !v)}
+                  className="flex w-full items-center gap-1.5 text-left"
+                  aria-expanded={cscWarningExpanded}
+                >
+                  <AlertTriangle className="h-3 w-3 text-red-600 dark:text-red-400 flex-shrink-0" />
+                  <span className="flex-1 text-[11px] font-medium text-red-800 dark:text-red-200 truncate">
+                    CSC não configurado — NFC-e pode falhar
+                  </span>
+                  {cscWarningExpanded ? (
+                    <ChevronUp className="h-3 w-3 text-red-600 dark:text-red-400 flex-shrink-0" />
+                  ) : (
+                    <ChevronDown className="h-3 w-3 text-red-600 dark:text-red-400 flex-shrink-0" />
+                  )}
+                </button>
+                {cscWarningExpanded && (
+                  <p className="mt-1 pl-[18px] text-[11px] leading-snug text-red-700 dark:text-red-300">
+                    O Código de Segurança do Contribuinte (CSC) e/ou ID do Token CSC não estão
+                    cadastrados. Sem eles, o QR Code da NFC-e não é gerado pela SEFAZ.
+                    Configure em <strong>Configurações → Dados Fiscais</strong> antes de emitir.
+                  </p>
+                )}
               </div>
             )}
 
             {/* ATO DIAT 38/2020 — Art. 13 §único: seleção de série/PDV */}
-            {isCompany && !emitOnlyNfe && fiscalConfig?.pdvSeries && Object.keys(fiscalConfig.pdvSeries).length > 0 && (
+            {isCompany && !emitOnlyNfe && (
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-muted-foreground">Doc.</span>
+                <div className="inline-flex rounded border p-0.5">
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => {
+                      setDocumentType('nfce');
+                      setEmitBoleto(false);
+                      setBoletoDueDate('');
+                    }}
+                    className={`h-6 rounded px-2 text-[11px] font-medium transition-colors ${
+                      documentType === 'nfce'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    NFC-e
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => setDocumentType('nfe')}
+                    className={`h-6 rounded px-2 text-[11px] font-medium transition-colors ${
+                      documentType === 'nfe'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    NF-e
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {isCompany && !emitOnlyNfe && documentType === 'nfce' && fiscalConfig?.pdvSeries && Object.keys(fiscalConfig.pdvSeries).length > 0 && (
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-2">
                   <Label htmlFor="pdvCode">PDV (Caixa)</Label>
@@ -1299,11 +1386,15 @@ export function CheckoutDialog({ open, onClose, initialClient, onSaleCreated }: 
 
             <div className="space-y-2">
               <Label htmlFor="clientName">
-                Nome do Cliente {emitOnlyNfe ? '*' : '(Opcional)'}
+                Nome do Cliente {emitOnlyNfe || documentType === 'nfe' ? '*' : '(Opcional)'}
               </Label>
               <div className="flex gap-2">
-                <Popover open={customerSearchOpen} onOpenChange={setCustomerSearchOpen}>
-                  <PopoverTrigger asChild>
+                <Popover
+                  open={customerSearchOpen}
+                  onOpenChange={setCustomerSearchOpen}
+                  modal={false}
+                >
+                  <PopoverAnchor asChild>
                     <div className="flex-1 relative">
                       <Input
                         id="clientName"
@@ -1314,7 +1405,7 @@ export function CheckoutDialog({ open, onClose, initialClient, onSaleCreated }: 
                           const value = e.target.value;
                           setCustomerSearchTerm(value);
                           setValue('clientName', value);
-                          setCustomerSearchOpen(true);
+                          setCustomerSearchOpen(value.length >= 2);
                           if (value.length < 2) setCustomerSearchResults([]);
                           if (selectedCustomerId && value !== selectedCustomerName) {
                             setSelectedCustomerId('');
@@ -1322,16 +1413,24 @@ export function CheckoutDialog({ open, onClose, initialClient, onSaleCreated }: 
                             setSelectedCustomerCpfCnpj('');
                           }
                         }}
-                        onFocus={() => customerSearchTerm.length >= 2 && customerSearchResults.length > 0 && setCustomerSearchOpen(true)}
+                        onFocus={() => {
+                          if (customerSearchTerm.length >= 2) setCustomerSearchOpen(true);
+                        }}
                         onKeyDown={(e) => {
                           if (e.key === 'Escape') setCustomerSearchOpen(false);
                         }}
                         disabled={loading}
                         className="pr-8"
+                        autoComplete="off"
                       />
                     </div>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+                  </PopoverAnchor>
+                  <PopoverContent
+                    className="w-[var(--radix-popover-trigger-width)] p-0"
+                    align="start"
+                    onOpenAutoFocus={(e) => e.preventDefault()}
+                    onCloseAutoFocus={(e) => e.preventDefault()}
+                  >
                     {customerSearchLoading ? (
                       <div className="p-3 text-sm text-muted-foreground">Buscando...</div>
                     ) : customerSearchResults.length === 0 ? (
@@ -1345,6 +1444,7 @@ export function CheckoutDialog({ open, onClose, initialClient, onSaleCreated }: 
                             <button
                               type="button"
                               className="w-full text-left px-3 py-2 text-sm hover:bg-muted focus:bg-muted focus:outline-none"
+                              onMouseDown={(e) => e.preventDefault()}
                               onClick={() => handleSelectCustomer(c)}
                             >
                               <span className="font-medium">{c.name}</span>
@@ -1373,7 +1473,7 @@ export function CheckoutDialog({ open, onClose, initialClient, onSaleCreated }: 
 
             <div className="space-y-2">
               <Label htmlFor="clientCpfCnpj">
-                CPF/CNPJ do Cliente {emitOnlyNfe ? '*' : '(Opcional)'}
+                CPF/CNPJ do Cliente {emitOnlyNfe || documentType === 'nfe' ? '*' : '(Opcional)'}
               </Label>
               <Input
                 id="clientCpfCnpj"
@@ -1418,7 +1518,7 @@ export function CheckoutDialog({ open, onClose, initialClient, onSaleCreated }: 
               )}
             </div>
 
-            {emitOnlyNfe && (
+            {(emitOnlyNfe || documentType === 'nfe') && (
               <div className="rounded-lg border p-4 space-y-4 bg-muted/30">
                 <div className="flex items-center gap-2">
                   <input
@@ -1459,7 +1559,10 @@ export function CheckoutDialog({ open, onClose, initialClient, onSaleCreated }: 
                 <Label htmlFor="seller">Vendedor *</Label>
                 <Select
                   value={selectedSellerId}
-                  onValueChange={setSelectedSellerId}
+                  onValueChange={(sellerId) => {
+                    setSelectedSellerId(sellerId);
+                    setLastSelectedSellerId(user?.companyId, sellerId);
+                  }}
                   disabled={loading || loadingSellers}
                 >
                   <SelectTrigger>
@@ -1814,6 +1917,15 @@ export function CheckoutDialog({ open, onClose, initialClient, onSaleCreated }: 
           remainingBalance={pendingCreditVoucherData.remainingBalance}
         />
       )}
+
+      <NfeSuccessModal
+        open={nfeSuccessOpen}
+        onOpenChange={(nextOpen) => {
+          setNfeSuccessOpen(nextOpen);
+          if (!nextOpen) setNfeSuccessDoc(null);
+        }}
+        nfe={nfeSuccessDoc}
+      />
     </>
   );
 }

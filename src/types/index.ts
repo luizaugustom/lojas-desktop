@@ -430,6 +430,10 @@ export interface Customer {
   email?: string;
   phone?: string;
   cpfCnpj?: string;
+  /** Inscrição Estadual (quando contribuinte ICMS) */
+  stateRegistration?: string | null;
+  /** 1=Contribuinte ICMS, 2=Isento, 9=Não contribuinte */
+  indIEDest?: number | null;
   storeCreditBalance?: number;
   address?: CustomerAddress;
   companyId: string;
@@ -642,6 +646,8 @@ export interface CreateSaleDto {
   forceMockNfce?: boolean;
   /** Se true, força cupom não fiscal */
   forceNonFiscal?: boolean;
+  /** Tipo de documento fiscal. Ignorado se emitOnlyNfe da empresa. Padrão: nfce */
+  documentType?: 'nfce' | 'nfe';
 }
 
 export interface CreateCustomerDto {
@@ -649,9 +655,12 @@ export interface CreateCustomerDto {
   email?: string;
   phone?: string;
   cpfCnpj?: string;
+  stateRegistration?: string;
+  indIEDest?: 1 | 2 | 9;
   street?: string;
   number?: string;
   complement?: string;
+  district?: string;
   city?: string;
   state?: string;
   zipCode?: string;

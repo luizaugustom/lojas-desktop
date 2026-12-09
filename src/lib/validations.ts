@@ -96,7 +96,7 @@ export const loginSchema = z.object({
 
 export const productSchema = z.object({
   name: z.string().min(2, 'Nome deve ter no mínimo 2 caracteres').max(255),
-  barcode: z.string().min(8, 'Código de barras inválido').max(20),
+  barcode: z.string().min(1, 'Código de barras é obrigatório').max(255),
   price: z.number().positive('Preço deve ser positivo'),
   costPrice: z.number().positive('Preço de custo deve ser positivo').optional(),
   stockQuantity: z.number().min(0, 'Quantidade não pode ser negativa'),
@@ -122,7 +122,7 @@ export const productSchema = z.object({
 export const productFormSchema = z.object({
   id: z.string().optional(),
   name: z.string().min(2, 'Nome deve ter no mínimo 2 caracteres').max(255),
-  barcode: z.string().min(8, 'Código de barras inválido').max(20),
+  barcode: z.string().min(1, 'Código de barras é obrigatório').max(255),
   price: z.number().positive('Preço deve ser positivo'),
   costPrice: z.number().positive('Preço de custo deve ser positivo').optional(),
   stockQuantity: z.number().min(0, 'Quantidade não pode ser negativa'),
@@ -204,9 +204,12 @@ export const customerSchema = z.object({
       message: 'Telefone deve estar no formato (XX) XXXXX-XXXX'
     }),
   cpfCnpj: z.string().optional(),
+  // IE do cliente (NF-e) — vazio = não contribuinte; "ISENTO" = isento
+  stateRegistration: z.string().optional(),
   street: z.string().optional(),
   number: z.string().optional(),
   complement: z.string().optional(),
+  district: z.string().optional(),
   city: z.string().optional(),
   state: z.string().optional(),
   zipCode: z.string()
