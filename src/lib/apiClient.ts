@@ -2,6 +2,10 @@ import axios, { AxiosInstance, AxiosError } from 'axios';
 import { getClientTimeContext } from './utils';
 import { getComputerIdCached } from './computer-id-cache';
 import { logger } from '@/lib/logger';
+import {
+  isRefreshTokenRevoked,
+  sanitizeAxiosErrorData,
+} from './user-facing-error';
 
 /** Build: defina VITE_API_URL (ex.: https://api-montshop-icde3.ondigitalocean.app). Sem env, usa API de produção. */
 const API_BASE_URL = (() => {
@@ -159,6 +163,18 @@ function processRefreshQueue(newToken: string | null) {
   refreshQueue = [];
 }
 
+function notifyAutoLogout(reason: 'login-em-outro-dispositivo' | 'sessao-invalida') {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('auth:auto-logout', { detail: { reason } }));
+  }
+}
+
+function forceLogoutAfterAuthFailure(data: unknown) {
+  clearAccessToken();
+  const revoked = isRefreshTokenRevoked(data);
+  notifyAutoLogout(revoked ? 'login-em-outro-dispositivo' : 'sessao-invalida');
+}
+
 instance.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
@@ -169,7 +185,8 @@ instance.interceptors.response.use(
 
     if (status === 401 && originalRequest && !/\/auth\/(login|refresh)/.test(originalUrl)) {
       if (originalRequest._retry) {
-        clearAccessToken();
+        forceLogoutAfterAuthFailure(error.response?.data);
+        sanitizeAxiosErrorData(error.response?.data);
         return Promise.reject(error);
       }
       originalRequest._retry = true;
@@ -178,6 +195,7 @@ instance.interceptors.response.use(
         return new Promise((resolve, reject) => {
           refreshQueue.push((newToken) => {
             if (!newToken) {
+              sanitizeAxiosErrorData(error.response?.data);
               reject(error);
               return;
             }
@@ -199,23 +217,17 @@ instance.interceptors.response.use(
         (originalRequest.headers as Record<string, string>)['Authorization'] = `Bearer ${newToken}`;
         return instance(originalRequest);
       } catch (refreshErr: any) {
-        clearAccessToken();
-        // Se o refresh falhou com token revogado ou inválido, disparar auto-logout
-        const message = refreshErr?.response?.data?.message as string | undefined;
-        if (refreshErr?.response?.status === 401 && message === 'Refresh token revoked') {
-          if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('auth:auto-logout', {
-              detail: { reason: 'login-em-outro-dispositivo' },
-            }));
-          }
-        }
+        // O access token já falhou; se o refresh também falhar, a sessão não pode continuar.
+        forceLogoutAfterAuthFailure(refreshErr?.response?.data);
         processRefreshQueue(null);
+        sanitizeAxiosErrorData(refreshErr?.response?.data);
         return Promise.reject(refreshErr);
       } finally {
         isRefreshing = false;
       }
     }
 
+    sanitizeAxiosErrorData(error.response?.data);
     return Promise.reject(error);
   }
 );

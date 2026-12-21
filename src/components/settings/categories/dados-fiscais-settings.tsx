@@ -15,6 +15,7 @@ import {
 import { Switch } from '../../ui/switch';
 import { companyApi } from '@/lib/api-endpoints';
 import { handleApiError } from '@/lib/handleApiError';
+import { toUserFacingErrorMessage } from '@/lib/user-facing-error';
 import { toast } from 'react-hot-toast';
 
 export interface DadosFiscaisSettingsProps {
@@ -104,8 +105,10 @@ export function DadosFiscaisSettings({ locked, lockReason }: DadosFiscaisSetting
       const data = response.data ?? {};
       if (data.cscSyncWarning) {
         toast.error(
-          data.message ||
+          toUserFacingErrorMessage(
+            data.message,
             'CSC salvo localmente, mas não sincronizado com a FocusNFE. Verifique o token e o painel Focus.',
+          ),
           { duration: 8000 },
         );
       } else {

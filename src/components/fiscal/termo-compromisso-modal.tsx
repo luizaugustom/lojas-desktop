@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { FileText, Download, CheckCircle2 } from 'lucide-react';
 import { fiscalApi } from '@/lib/api-endpoints';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 type TermoType = 'TTD_706' | 'TTD_707' | 'TTD_710' | 'ALL';
 
@@ -62,7 +63,7 @@ export function TermoCompromissoModal({
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? 'Erro ao gerar PDF.');
+      setError(getApiErrorMessage(err, 'Erro ao gerar PDF.'));
     } finally {
       setLoading(false);
     }
@@ -79,7 +80,7 @@ export function TermoCompromissoModal({
       });
       onAccepted?.();
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? 'Erro ao aceitar termo.');
+      setError(getApiErrorMessage(err, 'Erro ao aceitar termo.'));
     } finally {
       setAccepting(false);
     }

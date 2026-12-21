@@ -8,6 +8,7 @@ import { Company } from '../../types';
 import { companyApi } from '../../lib/api-endpoints';
 import { toast } from 'react-hot-toast';
 import { Loader2, Lock, Eye, EyeOff, Copy } from 'lucide-react';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 interface FocusNfeConfigModalProps {
   open: boolean;
@@ -116,7 +117,7 @@ export function FocusNfeConfigModal({
       onOpenChange(false);
     } catch (error: any) {
       console.error('Erro ao salvar:', error);
-      toast.error(error.response?.data?.message || 'Erro ao salvar configuração FocusNFE');
+      toast.error(getApiErrorMessage(error, 'Erro ao salvar configuração FocusNFE'));
     } finally {
       setLoading(false);
     }

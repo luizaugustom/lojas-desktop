@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Power, PowerOff, AlertTriangle, RefreshCw, Clock } from 'lucide-react';
 import { fiscalApi } from '@/lib/api-endpoints';
 import { TermoCompromissoModal } from './termo-compromisso-modal';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 interface ContingencyStatus {
   contingenciaEnabled: boolean;
@@ -45,7 +46,7 @@ export function ContingencyPanel() {
       setStatus(data);
       if (data.ttdType !== 'NONE') setTtdType(data.ttdType as any);
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? 'Erro ao carregar status.');
+      setError(getApiErrorMessage(err, 'Erro ao carregar status.'));
     } finally {
       setLoading(false);
     }
@@ -65,7 +66,7 @@ export function ContingencyPanel() {
       setMotivo('');
       setRefreshKey((k) => k + 1);
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? 'Erro ao ativar contingência.');
+      setError(getApiErrorMessage(err, 'Erro ao ativar contingência.'));
     }
   };
 
@@ -75,7 +76,7 @@ export function ContingencyPanel() {
       await fiscalApi.desativarContingencia();
       setRefreshKey((k) => k + 1);
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? 'Erro ao desativar contingência.');
+      setError(getApiErrorMessage(err, 'Erro ao desativar contingência.'));
     }
   };
 
@@ -86,7 +87,7 @@ export function ContingencyPanel() {
       await fiscalApi.sincronizarTodasContingencias();
       setRefreshKey((k) => k + 1);
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? 'Erro ao sincronizar.');
+      setError(getApiErrorMessage(err, 'Erro ao sincronizar.'));
     } finally {
       setSyncing(false);
     }

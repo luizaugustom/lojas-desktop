@@ -20,6 +20,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { budgetApi, sellerApi } from '../../lib/api-endpoints';
 import type { Seller } from '../../types';
 import { logger } from '@/lib/logger';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 interface BudgetDialogProps {
   open: boolean;
@@ -162,7 +163,7 @@ export function BudgetDialog({ open, onClose, onSuccess }: BudgetDialogProps) {
       onClose();
     } catch (error: any) {
       console.error('Erro ao criar orçamento:', error);
-      toast.error(error?.response?.data?.message || 'Erro ao criar orçamento');
+      toast.error(getApiErrorMessage(error, 'Erro ao criar orçamento'));
     } finally {
       setLoading(false);
     }

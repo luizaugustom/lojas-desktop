@@ -14,6 +14,7 @@ import type {
   GeolocationStatus,
 } from '../../hooks/useGeolocation';
 import type { TimeClockConfig, TimeClockTodayResponse, TimeClockType } from '../../types';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 interface Props {
   onRequireQrScan?: () => void;
@@ -105,8 +106,7 @@ export function PunchClockCard({
       });
       onPunched?.();
     } catch (e: any) {
-      const apiMessage: string =
-        e?.response?.data?.message || 'Erro ao registrar ponto.';
+      const apiMessage: string = getApiErrorMessage(e, 'Erro ao registrar ponto.');
       const isLocationErr = /localiza|geolocaliza|location/i.test(apiMessage);
       setLastResult({
         ok: false,

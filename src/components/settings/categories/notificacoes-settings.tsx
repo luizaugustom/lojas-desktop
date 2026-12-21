@@ -9,6 +9,7 @@ import { notificationApi } from '@/lib/api-endpoints';
 import { handleApiError } from '@/lib/handleApiError';
 import { logger } from '@/lib/logger';
 import { toast } from 'react-hot-toast';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 export interface NotificacoesSettingsProps {
   locked?: boolean;
@@ -96,12 +97,7 @@ export function NotificacoesSettings({ locked, lockReason }: NotificacoesSetting
       toast.success('Preferência atualizada com sucesso!');
     } catch (error: any) {
       console.error('Erro ao atualizar preferência:', error);
-      const errorMessage =
-        error.response?.data?.message ||
-        error.response?.data?.error ||
-        error.message ||
-        'Erro ao atualizar preferência';
-      toast.error(errorMessage);
+      toast.error(getApiErrorMessage(error, 'Erro ao atualizar preferência'));
       await load();
     } finally {
       setUpdating(false);

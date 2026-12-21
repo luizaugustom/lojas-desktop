@@ -43,6 +43,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { fiscalApi } from '@/lib/api-endpoints';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 interface CredentialingWizardProps {
   open: boolean;
@@ -161,7 +162,7 @@ export function CredentialingWizard({
       toast.success('Credenciamento DTEC registrado.');
       await loadStatus();
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || 'Erro ao registrar credenciamento DTEC.');
+      toast.error(getApiErrorMessage(error, 'Erro ao registrar credenciamento DTEC.'));
     } finally {
       setLoading(false);
     }
@@ -192,7 +193,7 @@ export function CredentialingWizard({
       toast.success(`TTD ${selectedTtd} configurado.`);
       await loadStatus();
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || 'Erro ao configurar TTD.');
+      toast.error(getApiErrorMessage(error, 'Erro ao configurar TTD.'));
     } finally {
       setLoading(false);
     }
@@ -209,7 +210,7 @@ export function CredentialingWizard({
       toast.success('Termo de Compromisso aceito.');
       await loadStatus();
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || 'Erro ao aceitar termo.');
+      toast.error(getApiErrorMessage(error, 'Erro ao aceitar termo.'));
     } finally {
       setLoading(false);
     }

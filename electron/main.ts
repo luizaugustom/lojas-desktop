@@ -8,6 +8,7 @@ import { registerPrinterHandlers } from './handlers/printer-handlers';
 import { registerScaleHandlers } from './handlers/scale-handlers';
 import { registerAuthHandlers, readStoredAuthToken } from './handlers/auth-handlers';
 import { registerNotificationHandlers } from './handlers/notification-handlers';
+import { friendlyElectronError, toUserFacingErrorMessage } from './user-facing-error';
 import axios from 'axios';
 // registerPrinterDriverHandlers removido - funcionalidades de impressão removidas
 // impressao-handler removido - funcionalidades de impressão removidas
@@ -436,7 +437,7 @@ function setupIpcHandlers() {
       return { success: true };
     } catch (err: any) {
       log.error('Falha ao abrir janela externa:', err);
-      return { success: false, error: err?.message || 'Erro desconhecido' };
+      return { success: false, error: friendlyElectronError(err, 'Não foi possível abrir a janela.') };
     }
   });
 
@@ -636,7 +637,10 @@ autoUpdater.on('error', (err) => {
       if (!errorMessage.includes('net::') && 
           !errorMessage.includes('ECONNREFUSED') &&
           !errorMessage.includes('timeout')) {
-        mainWindow.webContents.send('update-error', errorMessage);
+        mainWindow.webContents.send(
+          'update-error',
+          toUserFacingErrorMessage(errorMessage, 'Não foi possível verificar atualizações.'),
+        );
       }
     } catch (error) {
       log.error('Erro ao enviar notificação de erro:', error);

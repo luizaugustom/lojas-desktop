@@ -1,5 +1,6 @@
 import axios, { AxiosError } from 'axios';
 import { toast } from 'react-hot-toast';
+import { toUserFacingErrorMessage } from './user-facing-error';
 
 export interface ApiErrorDetails {
   message: string;
@@ -99,7 +100,7 @@ export function handleApiError(
       }
 
       if (rawMessage && !isTechnicalMessage(rawMessage)) {
-        message = rawMessage;
+        message = toUserFacingErrorMessage(rawMessage, friendlyFallbackByStatus(status));
       } else if (status === 400 && rawMessage?.toLowerCase().includes('uuid')) {
         message = 'O sistema espera IDs no formato correto. Entre em contato com o suporte técnico se o problema persistir.';
       } else {

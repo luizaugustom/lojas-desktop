@@ -3,6 +3,7 @@
  */
 
 import { logger } from '@/lib/logger';
+import { toUserFacingErrorMessage } from '@/lib/user-facing-error';
 
 export interface NCMItem {
   codigo: string; // 8 dígitos
@@ -304,12 +305,12 @@ export async function loadNCMData(
     });
 
     if (!response.ok) {
-      throw new Error(`Erro ao buscar dados: ${response.status} ${response.statusText}`);
+      throw new Error('Não foi possível buscar os dados de NCM. Tente novamente.');
     }
 
     const data = await response.json();
     if (data.code || data.message) {
-      throw new Error(data.message || 'Erro desconhecido da API');
+      throw new Error(toUserFacingErrorMessage(data.message, 'Não foi possível buscar os dados de NCM. Tente novamente.'));
     }
 
     // API Siscomex retorna { Nomenclaturas: [...] }; aceita também array direto

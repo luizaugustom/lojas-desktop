@@ -89,7 +89,7 @@ export function registerNotificationHandlers(): void {
         n.show();
         return { ok: true };
       } catch (err) {
-        return { ok: false, reason: String(err) };
+        return { ok: false, reason: 'Não foi possível exibir a notificação.' };
       }
     },
   );

@@ -13,6 +13,7 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 import { useAuth } from '@/contexts/AuthContext';
 import { billetApi, companyApi, customerApi } from '@/lib/api-endpoints';
 import { Button } from '@/components/ui/button';
@@ -320,7 +321,7 @@ export default function BoletosPage() {
             </div>
           ) : isError ? (
             <div className="py-12 text-center text-destructive">
-              {error instanceof Error ? error.message : 'Erro ao carregar boletos.'}
+              {getApiErrorMessage(error, 'Erro ao carregar boletos.')}
             </div>
           ) : !boletos.length ? (
             <div className="py-12 text-center text-muted-foreground">

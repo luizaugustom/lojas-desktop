@@ -8,6 +8,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-hot-toast';
 import { Mail, Send } from 'lucide-react';
 import { customerApi } from '../lib/api-endpoints';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 interface PromotionalEmailDialogProps {
   children: React.ReactNode;
@@ -46,7 +47,7 @@ export function PromotionalEmailDialog({ children }: PromotionalEmailDialogProps
         validUntil: '',
       });
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || 'Erro ao enviar email promocional');
+      toast.error(getApiErrorMessage(error, 'Erro ao enviar email promocional'));
     } finally {
       setLoading(false);
     }

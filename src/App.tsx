@@ -10,6 +10,9 @@ import { CompanyColorProvider } from './components/CompanyColorProvider';
 import UpdateNotification from './components/UpdateNotification';
 import { initNativeNotifications } from './services/notifications';
 import './App.css';
+import { applyZodPortugueseErrorMap } from './lib/user-facing-error';
+
+applyZodPortugueseErrorMap();
 
 const queryClient = new QueryClient({
   defaultOptions: {

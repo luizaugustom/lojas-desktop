@@ -5,6 +5,7 @@ import { ScrollArea } from '../ui/scroll-area';
 import { FileText, CheckCircle2, XCircle, ArrowLeft } from 'lucide-react';
 import { companyApi } from '@/lib/api-endpoints';
 import toast from 'react-hot-toast';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 // Conteúdo dos termos (mesmo conteúdo do front-lojas)
 const TERMOS_CONTENT = `# TERMOS DE USO DO SISTEMA MONTSHOP
@@ -296,7 +297,7 @@ export default function TermosDeUsoPage({ showAcceptButtons = false, onAccept, o
       }
     } catch (error: any) {
       console.error('Erro ao aceitar termos:', error);
-      const errorMessage = error?.response?.data?.message || 'Erro ao aceitar termos. Tente novamente.';
+      const errorMessage = getApiErrorMessage(error, 'Erro ao aceitar termos. Tente novamente.');
       toast.error(errorMessage);
     } finally {
       setLoading(false);
@@ -315,7 +316,7 @@ export default function TermosDeUsoPage({ showAcceptButtons = false, onAccept, o
       }, 2000);
     } catch (error: any) {
       console.error('Erro ao rejeitar termos:', error);
-      const errorMessage = error?.response?.data?.message || 'Erro ao processar rejeição. Tente novamente.';
+      const errorMessage = getApiErrorMessage(error, 'Erro ao processar rejeição. Tente novamente.');
       toast.error(errorMessage);
     } finally {
       setLoading(false);

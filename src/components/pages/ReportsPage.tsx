@@ -30,7 +30,7 @@ import { useDateRange } from '../../hooks/useDateRange';
 import { handleApiError } from '../../lib/handleApiError';
 import { managerApi, reportsApi, companyApi } from '../../lib/api-endpoints';
 import { reportSchema } from '../../lib/validations';
-import { downloadFile, getFileExtension } from '../../lib/utils';
+import { downloadFile, getFileExtension, getBlobErrorMessage } from '../../lib/utils';
 import type { GenerateReportDto, Seller } from '../../types';
 import { PageHelpModal } from '../help/page-help-modal';
 import { reportsHelpTitle, reportsHelpDescription, reportsHelpIcon, getReportsHelpTabs } from '../help/contents/reports-help';
@@ -231,13 +231,7 @@ export default function ReportsPage() {
 
       // Tratamento especial para erros de blob
       if (error.response?.data instanceof Blob) {
-        try {
-          const text = await error.response.data.text();
-          const errorData = JSON.parse(text);
-          toast.error(errorData.message || 'Erro ao gerar relatório');
-        } catch {
-          toast.error('Erro ao gerar relatório');
-        }
+        toast.error(await getBlobErrorMessage(error, 'Erro ao gerar relatório'));
       } else {
         handleApiError(error);
       }

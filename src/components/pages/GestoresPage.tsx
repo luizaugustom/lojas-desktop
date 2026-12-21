@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from '../ui/dialog';
 import { Checkbox } from '../ui/checkbox';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 export default function GestoresPage() {
   const { user } = useAuth();
@@ -70,7 +71,7 @@ export default function GestoresPage() {
       setFormName('');
       fetchManagers();
     } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Erro ao criar');
+      toast.error(getApiErrorMessage(err, 'Erro ao criar'));
     } finally {
       setSubmitting(false);
     }
@@ -91,7 +92,7 @@ export default function GestoresPage() {
       setSelectedManager(null);
       fetchManagers();
     } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Erro');
+      toast.error(getApiErrorMessage(err, 'Erro'));
     } finally {
       setSubmitting(false);
     }
@@ -104,7 +105,7 @@ export default function GestoresPage() {
       toast.success('Gestor excluído');
       fetchManagers();
     } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Erro');
+      toast.error(getApiErrorMessage(err, 'Erro'));
     }
   };
 
@@ -129,7 +130,7 @@ export default function GestoresPage() {
       setSelectedManager(null);
       fetchManagers();
     } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Erro');
+      toast.error(getApiErrorMessage(err, 'Erro'));
     } finally {
       setSubmitting(false);
     }

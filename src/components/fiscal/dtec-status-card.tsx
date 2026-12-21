@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Shield, ShieldCheck, ShieldX, AlertTriangle } from 'lucide-react';
 import { fiscalApi } from '@/lib/api-endpoints';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 interface DtecStatus {
   dtecCredentialed: boolean;
@@ -38,7 +39,7 @@ export function DtecStatusCard({ onUpdate }: { onUpdate?: () => void }) {
       const { data } = await fiscalApi.getDtecStatus();
       setStatus(data);
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? 'Erro ao carregar status DTEC.');
+      setError(getApiErrorMessage(err, 'Erro ao carregar status DTEC.'));
     } finally {
       setLoading(false);
     }
@@ -58,7 +59,7 @@ export function DtecStatusCard({ onUpdate }: { onUpdate?: () => void }) {
       await loadStatus();
       onUpdate?.();
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? 'Erro ao registrar credenciamento.');
+      setError(getApiErrorMessage(err, 'Erro ao registrar credenciamento.'));
     } finally {
       setSaving(false);
     }

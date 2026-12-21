@@ -20,6 +20,7 @@ import { AcquirerCnpjSelect } from '../ui/acquirer-cnpj-select';
 import { isValidCPF, isValidCNPJ, isValidCPFOrCNPJ } from '@/lib/validations';
 import { InvoiceHelpModal } from '../invoices/InvoiceHelpModal';
 import { NfeSuccessModal, type NfeEmitidaResumo } from '../fiscal/nfe-success-modal';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 interface FiscalDoc {
   id: string;
@@ -755,7 +756,7 @@ export default function InvoicesPage() {
       refetch();
     } catch (error: any) {
       // Verificar se é erro de dados fiscais incompletos da empresa
-      const errorMessage = error?.response?.data?.message || error?.message || 'Erro ao emitir NF-e';
+      const errorMessage = getApiErrorMessage(error, 'Erro ao emitir NF-e');
       if (errorMessage.includes('Dados fiscais incompletos da empresa')) {
         toast.error('Configure os dados fiscais da empresa na seção de Configurações antes de emitir notas fiscais');
       } else {
@@ -892,7 +893,7 @@ export default function InvoicesPage() {
                             await refetch();
                           } catch (e: any) {
                             console.error(e);
-                            toast.error(e?.response?.data?.message || 'Erro ao consultar status');
+                            toast.error(getApiErrorMessage(e, 'Erro ao consultar status'));
                           } finally {
                             setCheckingStatus(null);
                           }

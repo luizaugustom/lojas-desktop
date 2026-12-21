@@ -8,6 +8,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-hot-toast';
 import { Megaphone, Send } from 'lucide-react';
 import { adminApi } from '../lib/api-endpoints';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 interface AdminBroadcastDialogProps {
   children: React.ReactNode;
@@ -48,7 +49,7 @@ export function AdminBroadcastDialog({ children }: AdminBroadcastDialogProps) {
       setOpen(false);
     } catch (error: any) {
       console.error('Erro ao enviar notificação:', error);
-      toast.error(error?.response?.data?.message || 'Erro ao enviar notificação');
+      toast.error(getApiErrorMessage(error, 'Erro ao enviar notificação'));
     } finally {
       setLoading(false);
     }

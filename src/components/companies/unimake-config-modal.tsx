@@ -8,6 +8,7 @@ import { Company } from '../../types';
 import { adminApi, companyApi } from '../../lib/api-endpoints';
 import { toast } from 'react-hot-toast';
 import { Loader2, Key, Banknote } from 'lucide-react';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 interface UnimakeConfigModalProps {
   open: boolean;
@@ -120,7 +121,7 @@ export function UnimakeConfigModal({
       onOpenChange(false);
     } catch (error: any) {
       console.error('Erro ao salvar configuração Unimake:', error);
-      toast.error(error.response?.data?.message || 'Erro ao salvar configuração Unimake');
+      toast.error(getApiErrorMessage(error, 'Erro ao salvar configuração Unimake'));
     } finally {
       setLoading(false);
     }

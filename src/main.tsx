@@ -25,15 +25,15 @@ class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div style={{ 
-          padding: '20px', 
-          color: 'red', 
-          fontFamily: 'monospace',
+        <div style={{
+          padding: '24px',
+          color: '#111',
+          fontFamily: 'sans-serif',
           background: '#fff',
           minHeight: '100vh'
         }}>
           <h1>Erro na aplicação</h1>
-          <pre>{this.state.error?.stack}</pre>
+          <p>Ocorreu um erro inesperado. Feche e abra o aplicativo novamente. Se o problema continuar, contate o suporte.</p>
         </div>
       );
     }
@@ -77,8 +77,8 @@ try {
   logger.error('Erro ao renderizar React:', error);
   rootElement.innerHTML = `
     <div style="padding: 20px; color: red; font-family: monospace; background: #fff; min-height: 100vh">
-      <h1>Erro ao renderizar React</h1>
-      <pre>${error}</pre>
+      <h1>Erro ao iniciar o aplicativo</h1>
+      <p>Não foi possível abrir a tela principal. Feche e abra o aplicativo novamente.</p>
     </div>
   `;
 }

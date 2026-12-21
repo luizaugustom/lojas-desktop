@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dialog';
 import { Building2, Plus, Edit, Trash2, Shield, FileText } from 'lucide-react';
 import { establishmentApi } from '@/lib/api-endpoints';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 interface Establishment {
   id: string;
@@ -98,7 +99,7 @@ export default function EstablishmentsPage() {
       setDialogOpen(false);
       await load();
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? 'Erro ao salvar.');
+      setError(getApiErrorMessage(err, 'Erro ao salvar.'));
     } finally {
       setSaving(false);
     }

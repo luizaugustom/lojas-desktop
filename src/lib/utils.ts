@@ -1,6 +1,7 @@
 import { formatISO } from 'date-fns';
 import { type ClassValue, clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { toUserFacingErrorMessage } from './user-facing-error';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -137,18 +138,20 @@ export async function getBlobErrorMessage(error: unknown, fallback: string): Pro
     try {
       const text = await data.text();
       const json = JSON.parse(text) as { message?: string | string[] };
-      if (typeof json?.message === 'string') return json.message;
-      if (Array.isArray(json?.message)) return json.message.join(', ');
+      if (typeof json?.message === 'string') return toUserFacingErrorMessage(json.message, fallback);
+      if (Array.isArray(json?.message)) return toUserFacingErrorMessage(json.message, fallback);
     } catch {
       /* ignore */
     }
   }
   if (data && typeof data === 'object' && data !== null && 'message' in data) {
     const msg = (data as { message?: unknown }).message;
-    if (typeof msg === 'string') return msg;
-    if (Array.isArray(msg)) return msg.join(', ');
+    if (typeof msg === 'string') return toUserFacingErrorMessage(msg, fallback);
+    if (Array.isArray(msg)) return toUserFacingErrorMessage(msg, fallback);
   }
-  if (typeof err?.message === 'string' && err.message) return err.message;
+  if (typeof err?.message === 'string' && err.message) {
+    return toUserFacingErrorMessage(err.message, fallback);
+  }
   return fallback;
 }
 

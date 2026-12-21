@@ -9,6 +9,7 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { useAuth } from '../../contexts/AuthContext';
 import { handleApiError } from '../../lib/handleApiError';
+import { getApiErrorMessage, toUserFacingErrorMessage } from '@/lib/user-facing-error';
 import { useCartStore } from '../../store/cart-store';
 import { ProductList } from '../sales/product-list';
 import { QuantityModal } from '../sales/quantity-modal';
@@ -120,7 +121,7 @@ export default function SalesPage() {
         setScannerOpen(false);
       } catch (addError) {
         console.error('Erro ao adicionar produto:', addError);
-        toast.error(addError instanceof Error ? addError.message : 'Erro ao adicionar produto');
+        toast.error(toUserFacingErrorMessage(addError instanceof Error ? addError.message : '', 'Erro ao adicionar produto'));
         setScanSuccess(false);
       }
     } catch (error) {
@@ -253,7 +254,7 @@ export default function SalesPage() {
         addItem(productForQuantity, quantity);
         toast.success(`${productForQuantity.name} adicionado ao carrinho!`);
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'Erro ao adicionar produto');
+        toast.error(toUserFacingErrorMessage(error instanceof Error ? error.message : '', 'Erro ao adicionar produto'));
       }
     }
   };
@@ -361,7 +362,7 @@ export default function SalesPage() {
       toast.success('Caixa aberto com saldo inicial registrado');
       setOpeningDialogOpen(false);
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || 'Erro ao abrir caixa');
+      toast.error(getApiErrorMessage(error, 'Erro ao abrir caixa'));
     } finally {
       setCreatingClosure(false);
     }

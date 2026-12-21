@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
+import { createContext, useContext, useEffect, useState, ReactNode, useCallback, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { authLogin, authLogout, getAccessToken, getAccessTokenAsync, setAccessToken, api, type DeviceInfo } from '../lib/apiClient';
 import toast from 'react-hot-toast';
@@ -6,6 +6,7 @@ import type { User } from '../types';
 import { getComputerId, detectAllDevices } from '../lib/device-detection';
 import { scaleApi } from '../lib/api-endpoints';
 import { logger } from '@/lib/logger';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 interface AuthContextValue {
   user: User | null;
@@ -23,14 +24,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const queryClient = useQueryClient();
+  const userRef = useRef<User | null>(null);
+  userRef.current = user;
 
   useEffect(() => {
     // Listener para logout automático (login em outro dispositivo)
     const handleAutoLogout = (event: CustomEvent) => {
+      const hadUser = !!userRef.current;
+      setAccessToken(null);
+      setUser(null);
+      queryClient.clear();
+      if (!hadUser) return;
       if (event.detail?.reason === 'login-em-outro-dispositivo') {
-        setAccessToken(null);
-        setUser(null);
         toast.error('Você foi desconectado porque fez login em outro dispositivo');
+      } else {
+        toast.error('Sessão expirada. Faça login novamente.');
       }
     };
 
@@ -66,6 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         } catch {
           setAccessToken(null);
+          setUser(null);
         }
       }
       setLoading(false);
@@ -156,7 +165,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Não bloqueia o login se houver erro na detecção de dispositivos
       }
     } catch (error: any) {
-      const message = error.response?.data?.message || 'Erro ao fazer login';
+      const message = getApiErrorMessage(error, 'Erro ao fazer login');
       toast.error(message);
       throw error;
     }

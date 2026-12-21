@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Download, FileText, Loader2 } from 'lucide-react';
 import { fiscalApi } from '@/lib/api-endpoints';
 import { api } from '@/lib/apiClient';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 /**
  * Consulta e exportação do Bloco X — Art. 19 §único (ATO DIAT 38/2020).
@@ -31,7 +32,7 @@ export function BlocoXPanel() {
       const response = await fiscalApi.gerarBlocoX(inicio, fim);
       setPreview({ totalRegistros: response.data?.totalRegistros ?? 0 });
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? 'Erro ao consultar Bloco X.');
+      setError(getApiErrorMessage(err, 'Erro ao consultar Bloco X.'));
       setPreview(null);
     } finally {
       setLoading(false);
@@ -56,7 +57,7 @@ export function BlocoXPanel() {
       a.click();
       URL.revokeObjectURL(url);
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? `Erro ao exportar Bloco X (${formato}).`);
+      setError(getApiErrorMessage(err, `Erro ao exportar Bloco X (${formato}).`));
     } finally {
       setLoading(false);
     }

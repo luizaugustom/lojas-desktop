@@ -1,4 +1,5 @@
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import { toUserFacingErrorMessage } from '@/lib/user-facing-error';
 
 export type BasicCatalogCompany = {
   id: string;
@@ -62,7 +63,16 @@ async function fetcher<T>(path: string): Promise<T> {
   const res = await fetch(url, { credentials: 'include' });
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    throw new Error(`HTTP ${res.status}: ${text || res.statusText}`);
+    let apiMessage = '';
+    try {
+      const parsed = JSON.parse(text) as { message?: string | string[] };
+      apiMessage = Array.isArray(parsed.message) ? parsed.message.join(', ') : parsed.message || '';
+    } catch {
+      apiMessage = text;
+    }
+    throw new Error(
+      toUserFacingErrorMessage(apiMessage, 'Não foi possível carregar os dados do catálogo.'),
+    );
   }
   return res.json() as Promise<T>;
 }

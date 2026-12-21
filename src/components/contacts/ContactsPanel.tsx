@@ -41,6 +41,7 @@ import {
 import { ConfirmationModal } from '../ui/confirmation-modal';
 import { Skeleton } from '../ui/skeleton';
 import { getImageUrl } from '../../lib/image-utils';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 export interface ContactItem {
   id: string;
@@ -126,7 +127,7 @@ export function ContactsPanel({ open, onOpenChange }: ContactsPanelProps) {
       );
       setContacts(sortedData);
     } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Erro ao carregar contatos');
+      toast.error(getApiErrorMessage(e, 'Erro ao carregar contatos'));
       setContacts([]);
     } finally {
       setLoading(false);
@@ -254,7 +255,7 @@ export function ContactsPanel({ open, onOpenChange }: ContactsPanelProps) {
       resetForm();
       fetchContacts();
     } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Erro ao salvar');
+      toast.error(getApiErrorMessage(e, 'Erro ao salvar'));
     } finally {
       setSaving(false);
     }
@@ -269,7 +270,7 @@ export function ContactsPanel({ open, onOpenChange }: ContactsPanelProps) {
       setDeleteTarget(null);
       fetchContacts();
     } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Erro ao excluir');
+      toast.error(getApiErrorMessage(e, 'Erro ao excluir'));
     } finally {
       setDeleting(false);
     }

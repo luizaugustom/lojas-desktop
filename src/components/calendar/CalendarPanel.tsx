@@ -31,6 +31,7 @@ import { TaskItem } from './TaskItem';
 import { TaskDialog } from './TaskDialog';
 import { TaskDetailsModal } from './TaskDetailsModal';
 import { ConfirmationModal } from '../ui/confirmation-modal';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 export interface TaskItemType {
   id: string;
@@ -134,7 +135,7 @@ export function CalendarPanel({ open, onOpenChange }: CalendarPanelProps) {
       const data = Array.isArray(res.data) ? res.data : res.data?.data ?? [];
       setTasks(data);
     } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Erro ao carregar tarefas');
+      toast.error(getApiErrorMessage(e, 'Erro ao carregar tarefas'));
       setTasks([]);
     } finally {
       setLoading(false);
@@ -182,7 +183,7 @@ export function CalendarPanel({ open, onOpenChange }: CalendarPanelProps) {
       setDeleteTarget(null);
       fetchTasks();
     } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Erro ao excluir tarefa');
+      toast.error(getApiErrorMessage(e, 'Erro ao excluir tarefa'));
     } finally {
       setDeleting(false);
     }
@@ -197,7 +198,7 @@ export function CalendarPanel({ open, onOpenChange }: CalendarPanelProps) {
       }
       fetchTasks();
     } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Erro ao atualizar tarefa');
+      toast.error(getApiErrorMessage(e, 'Erro ao atualizar tarefa'));
     }
   };
 

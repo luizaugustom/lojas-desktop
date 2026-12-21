@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AlertCircle, XCircle, CheckCircle2 } from 'lucide-react';
 import { fiscalApi } from '@/lib/api-endpoints';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 type TtdType = 'TTD_706' | 'TTD_707' | 'TTD_710' | 'NONE';
 
@@ -39,7 +40,7 @@ export function TtdConfigPanel({ onUpdate }: { onUpdate?: () => void }) {
       setStatus(data);
       setSelectedType(data.ttdType === 'NONE' ? 'TTD_707' : data.ttdType);
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? 'Erro ao carregar status.');
+      setError(getApiErrorMessage(err, 'Erro ao carregar status.'));
     } finally {
       setLoading(false);
     }
@@ -58,7 +59,7 @@ export function TtdConfigPanel({ onUpdate }: { onUpdate?: () => void }) {
       await loadStatus();
       onUpdate?.();
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? 'Erro ao mudar TTD.');
+      setError(getApiErrorMessage(err, 'Erro ao mudar TTD.'));
     } finally {
       setSaving(false);
     }

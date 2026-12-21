@@ -218,8 +218,8 @@ export function CustomerDialog({ open, onClose, customer }: CustomerDialogProps)
           toast.success('Cliente atualizado com sucesso!');
           onClose();
         } catch (error: any) {
-          if (error.response?.status === 400 && error.response?.data?.message?.includes('uuid is expected')) {
-            toast.error('Operação não disponível: Backend requer UUIDs para esta operação');
+          if (error.response?.status === 400 && (error.response?.data?.message?.includes('uuid is expected') || error.response?.data?.message?.includes('identificador válido'))) {
+            toast.error('Operação não disponível: o sistema espera identificadores válidos para esta operação');
           } else {
             handleApiError(error);
           }

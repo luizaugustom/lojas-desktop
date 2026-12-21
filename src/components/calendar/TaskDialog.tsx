@@ -26,6 +26,7 @@ import { taskApi } from '@/lib/api-endpoints';
 import { useAuth } from '@/contexts/AuthContext';
 import toast from 'react-hot-toast';
 import { TaskItemType } from './CalendarPanel';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 interface TaskDialogProps {
   open: boolean;
@@ -145,7 +146,7 @@ export function TaskDialog({ open, onClose, onSave, task, sellers = [] }: TaskDi
       }
       onSave();
     } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Erro ao salvar tarefa');
+      toast.error(getApiErrorMessage(e, 'Erro ao salvar tarefa'));
     } finally {
       setSaving(false);
     }

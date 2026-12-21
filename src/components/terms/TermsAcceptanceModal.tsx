@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { companyApi } from '@/lib/api-endpoints';
 import toast from 'react-hot-toast';
 import TermosDeUsoPage from '../pages/TermosDeUsoPage';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 interface TermsAcceptanceModalProps {
   open: boolean;
@@ -27,7 +28,7 @@ export function TermsAcceptanceModal({ open, companyName, onAccept, onReject }: 
       onAccept();
     } catch (error: any) {
       console.error('Erro ao aceitar termos:', error);
-      const errorMessage = error?.response?.data?.message || 'Erro ao aceitar termos. Tente novamente.';
+      const errorMessage = getApiErrorMessage(error, 'Erro ao aceitar termos. Tente novamente.');
       toast.error(errorMessage);
     } finally {
       setLoading(false);
@@ -46,7 +47,7 @@ export function TermsAcceptanceModal({ open, companyName, onAccept, onReject }: 
       }
     } catch (error: any) {
       console.error('Erro ao rejeitar termos:', error);
-      const errorMessage = error?.response?.data?.message || 'Erro ao processar rejeição. Tente novamente.';
+      const errorMessage = getApiErrorMessage(error, 'Erro ao processar rejeição. Tente novamente.');
       toast.error(errorMessage);
     } finally {
       setLoading(false);

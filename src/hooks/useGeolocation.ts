@@ -78,7 +78,7 @@ export function useGeolocation(options: Options = {}): {
         setError('Tempo esgotado ao obter localização.');
       } else {
         setStatus('error');
-        setError(err.message || 'Erro ao obter localização.');
+        setError('Erro ao obter localização.');
       }
     };
 

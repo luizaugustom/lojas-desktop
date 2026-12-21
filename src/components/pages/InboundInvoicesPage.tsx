@@ -26,6 +26,7 @@ import { handleApiError } from '@/lib/handleApiError';
 import { extractNfeAccessKey, expandNfeAccessKeyCandidates } from '@/lib/nfe-access-key';
 import { PageHelpModal } from '../help/page-help-modal';
 import { inboundInvoicesHelpTitle, inboundInvoicesHelpDescription, inboundInvoicesHelpIcon, getInboundInvoicesHelpTabs } from '../help/contents/inbound-invoices-help';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 interface InboundDoc {
   id: string;
@@ -362,7 +363,7 @@ export default function InboundInvoicesPage() {
       })
       .catch((err: any) => {
         if (!cancelled) {
-          const msg = err.response?.data?.message || err.message || 'Não foi possível carregar o preview da devolução.';
+          const msg = getApiErrorMessage(err, 'Não foi possível carregar o preview da devolução.');
           setReturnPreviewError(msg);
           setReturnPreview(null);
         }
@@ -397,7 +398,7 @@ export default function InboundInvoicesPage() {
         return next;
       });
     } catch (error: any) {
-      const msg = error.response?.data?.message || error.message || 'Falha ao emitir NFe de devolução';
+      const msg = getApiErrorMessage(error, 'Falha ao emitir NFe de devolução');
       toast.error(msg);
     } finally {
       setEmittingReturnId(null);
@@ -418,7 +419,7 @@ export default function InboundInvoicesPage() {
       setReturnsList(data);
       setReturnsByDocId((prev) => ({ ...prev, [doc.id]: data }));
     } catch (err: any) {
-      const msg = err.response?.data?.message || err.message || 'Falha ao carregar devoluções';
+      const msg = getApiErrorMessage(err, 'Falha ao carregar devoluções');
       toast.error(msg);
       setReturnsList([]);
     } finally {
@@ -663,7 +664,7 @@ export default function InboundInvoicesPage() {
                   refetch();
                 } catch (error: any) {
                   console.error(error);
-                  const errorMessage = error.response?.data?.message || error.message || 'Falha ao excluir nota fiscal';
+                  const errorMessage = getApiErrorMessage(error, 'Falha ao excluir nota fiscal');
                   toast.error(errorMessage);
                 } finally {
                   setDeleting(false);
@@ -932,7 +933,7 @@ export default function InboundInvoicesPage() {
                         applyInboundParseResult(res as ParsedData, xml);
                         toast.success('XML lido. Revise os dados e defina o que fazer com os produtos.');
                       } catch (err: any) {
-                        const msg = err?.response?.data?.message || err?.message || 'XML inválido ou não é NFe de entrada';
+                        const msg = getApiErrorMessage(err, 'XML inválido ou não é NFe de entrada');
                         toast.error(msg);
                       } finally {
                         setParsingXml(false);
@@ -1309,7 +1310,7 @@ export default function InboundInvoicesPage() {
                           const current = (prod as any)?.stockQuantity ?? 0;
                           await productApi.updateStock(pid, { stockQuantity: current + item.quantity });
                         } catch (e: any) {
-                          toast.error(`Falha ao atualizar estoque do produto vinculado ao item "${item.description?.slice(0, 30)}...": ${e?.response?.data?.message || e?.message || 'Erro'}`);
+                          toast.error(`Falha ao atualizar estoque do produto vinculado ao item "${item.description?.slice(0, 30)}...": ${getApiErrorMessage(e, 'Erro')}`);
                         }
                       }
                       if (itemDecisions[i] === 'create') {
@@ -1361,7 +1362,7 @@ export default function InboundInvoicesPage() {
                             }
                           }
                         } catch (e: any) {
-                          toast.error(`Falha ao criar produto do item "${item.description?.slice(0, 30)}...": ${e?.response?.data?.message || e?.message || 'Erro'}`);
+                          toast.error(`Falha ao criar produto do item "${item.description?.slice(0, 30)}...": ${getApiErrorMessage(e, 'Erro')}`);
                         }
                       }
                     }
@@ -1378,7 +1379,7 @@ export default function InboundInvoicesPage() {
                           paymentInfo: `Fornecedor: ${supplier}`,
                         });
                       } catch (e: any) {
-                        toast.error(`Falha ao cadastrar parcela ${dup.nDup}: ${e?.response?.data?.message || e?.message || 'Erro'}`);
+                        toast.error(`Falha ao cadastrar parcela ${dup.nDup}: ${getApiErrorMessage(e, 'Erro')}`);
                       }
                     }
                   }
@@ -1400,7 +1401,7 @@ export default function InboundInvoicesPage() {
                   refetch();
                 } catch (error: any) {
                   console.error(error);
-                  const errorMessage = error.response?.data?.message || error.message || (editingDoc ? 'Falha ao atualizar nota fiscal' : 'Falha ao registrar nota fiscal');
+                  const errorMessage = getApiErrorMessage(error, editingDoc ? 'Falha ao atualizar nota fiscal' : 'Falha ao registrar nota fiscal');
                   toast.error(errorMessage);
                 } finally {
                   setUploading(false);

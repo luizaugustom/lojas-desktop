@@ -6,6 +6,7 @@ import * as path from 'path';
 import * as os from 'os';
 import iconv from 'iconv-lite';
 import QRCode from 'qrcode';
+import { friendlyElectronError } from '../user-facing-error';
 
 const execAsync = promisify(exec);
 
@@ -397,7 +398,7 @@ async function printWithSerialPort(
     return { success: true };
   } catch (error: any) {
     console.error('Erro ao imprimir via porta serial:', error);
-    return { success: false, error: error?.message || 'Erro na impressão serial' };
+    return { success: false, error: friendlyElectronError(error, 'Erro na impressão serial') };
   }
 }
 
@@ -648,7 +649,7 @@ async function printWithHtmlRenderer(content: string, options?: PrintJobOptions)
 
         await window.loadURL(dataUrl);
       } catch (error: any) {
-        finish({ success: false, error: error?.message || 'Erro no renderer HTML' });
+        finish({ success: false, error: friendlyElectronError(error, 'Erro no renderer HTML') });
       }
     })();
   });
@@ -955,7 +956,7 @@ async function printWithThermalPrinter(
     return { success: true };
   } catch (error: any) {
     console.error('Erro ao imprimir com thermal printer:', error);
-    return { success: false, error: error?.message || 'Erro desconhecido ao imprimir' };
+    return { success: false, error: friendlyElectronError(error, 'Erro desconhecido ao imprimir') };
   }
 }
 
@@ -1078,7 +1079,7 @@ async function printWithSystemPrinter(
     return { success: true };
   } catch (error: any) {
     console.error('Erro ao imprimir com sistema:', error);
-    return { success: false, error: error?.message || 'Erro ao imprimir' };
+    return { success: false, error: friendlyElectronError(error, 'Erro ao imprimir') };
   }
 }
 
@@ -1149,7 +1150,7 @@ async function performPrintJob(content: string, options?: PrintJobOptions): Prom
     return await printWithSystemPrinter(printerName, content, jobOptions);
   } catch (error: any) {
     console.error('Erro na impressão:', error);
-    return { success: false, error: error?.message || 'Erro desconhecido na impressão' };
+    return { success: false, error: friendlyElectronError(error, 'Erro desconhecido na impressão') };
   }
 }
 
@@ -1161,7 +1162,7 @@ export function registerPrinterHandlers() {
       cachedPrinters = printers;
       return { success: true, printers };
     } catch (error: any) {
-      return { success: false, error: error?.message ?? 'Erro ao listar impressoras', printers: [] };
+      return { success: false, error: friendlyElectronError(error, 'Erro ao listar impressoras'), printers: [] };
     }
   });
 
@@ -1179,7 +1180,7 @@ export function registerPrinterHandlers() {
         port: printerInfo?.port ?? null,
       };
     } catch (error: any) {
-      return { success: false, error: error?.message ?? 'Erro ao obter impressora padrão', printerName: null };
+      return { success: false, error: friendlyElectronError(error, 'Erro ao obter impressora padrão'), printerName: null };
     }
   });
 
@@ -1230,7 +1231,7 @@ TESTE CONCLUÍDO
       const result = await performPrintJob(testContent, options);
       return result;
     } catch (error: any) {
-      return { success: false, error: error?.message || 'Erro ao testar impressora' };
+      return { success: false, error: friendlyElectronError(error, 'Erro ao testar impressora') };
     }
   });
 }

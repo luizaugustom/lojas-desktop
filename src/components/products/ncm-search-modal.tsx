@@ -13,6 +13,7 @@ import { ScrollArea } from '../ui/scroll-area';
 import { loadNCMData, searchNCM, type NCMItem, clearNCMCache, getCacheInfo } from '../../lib/ncm-data';
 import { ncmApi } from '../../lib/api-endpoints';
 import { toast } from 'react-hot-toast';
+import { toUserFacingErrorMessage } from '@/lib/user-facing-error';
 
 const fetchNcmFromBackend = () => ncmApi.list().then((r) => r.data as NCMItem[]);
 
@@ -62,7 +63,7 @@ export function NCMSearchModal({ open, onClose, onSelect }: NCMSearchModalProps)
         }
       } catch (err: any) {
         console.error('Erro ao carregar dados NCM:', err);
-        setError(err.message || 'Erro ao carregar dados de NCM. Verifique sua conexão.');
+        setError(toUserFacingErrorMessage(err.message, 'Erro ao carregar dados de NCM. Verifique sua conexão.'));
         try {
           const cacheInfo = getCacheInfo();
           if (cacheInfo.exists && cacheInfo.itemCount > 0) {
@@ -176,7 +177,7 @@ export function NCMSearchModal({ open, onClose, onSelect }: NCMSearchModalProps)
     } catch (err: any) {
       console.error('Erro ao atualizar dados:', err);
       toast.error('Erro ao atualizar dados. Tente novamente.');
-      setError(err.message || 'Erro ao atualizar dados');
+      setError(toUserFacingErrorMessage(err.message, 'Erro ao atualizar dados'));
     } finally {
       setIsRefreshing(false);
     }

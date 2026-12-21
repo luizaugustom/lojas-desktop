@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { X, RefreshCw, Download, CheckCircle2 } from 'lucide-react';
 import { Button } from './ui/button';
 import toast from 'react-hot-toast';
+import { toUserFacingErrorMessage } from '@/lib/user-facing-error';
 
 interface UpdateInfo {
   version: string;
@@ -56,7 +57,7 @@ export default function UpdateNotification() {
       // Apenas mostrar erro se não for um erro comum de rede
       if (!error.includes('net::ERR_INTERNET_DISCONNECTED') && 
           !error.includes('net::ERR_CONNECTION_REFUSED')) {
-        toast.error(`Erro ao verificar atualizações: ${error}`, {
+        toast.error(`Erro ao verificar atualizações: ${toUserFacingErrorMessage(error, 'não foi possível concluir a atualização.')}`, {
           id: 'update-error', // ID único para evitar duplicatas
           duration: 5000,
         });

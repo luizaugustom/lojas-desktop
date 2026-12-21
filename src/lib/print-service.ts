@@ -1,5 +1,6 @@
 import { loadPrintSettings, DEFAULT_PRINT_SETTINGS, type PaperSizeOption } from './print-settings';
 import QRCode from 'qrcode';
+import { toUserFacingErrorMessage } from './user-facing-error';
 
 const RECEIPT_CUT_MARKER = '<<CUT_RECEIPT>>';
 const PRINT_MARKER_REGEX = /<<(?:ESC_POS_BINARY:([A-Za-z0-9+/=]+)|NFC_E_QR:([^>\n]+))>>/g;
@@ -280,7 +281,7 @@ async function printInBrowser(
     return { success: true };
   } catch (error: any) {
     console.error('Erro ao imprimir no navegador:', error);
-    return { success: false, error: error.message || 'Erro ao imprimir' };
+    return { success: false, error: toUserFacingErrorMessage(error.message, 'Erro ao imprimir') };
   }
 }
 
@@ -303,7 +304,7 @@ async function printInElectron(
     return result;
   } catch (error: any) {
     console.error('Erro ao imprimir no Electron:', error);
-    return { success: false, error: error.message || 'Erro ao imprimir' };
+    return { success: false, error: toUserFacingErrorMessage(error.message, 'Erro ao imprimir') };
   }
 }
 
@@ -328,7 +329,7 @@ export async function printContent(
     }
   } catch (error: any) {
     console.error('Erro na impressão:', error);
-    return { success: false, error: error.message || 'Erro desconhecido na impressão' };
+    return { success: false, error: toUserFacingErrorMessage(error.message, 'Erro desconhecido na impressão') };
   }
 }
 
@@ -348,7 +349,7 @@ export async function listPrinters(): Promise<{ success: boolean; printers?: any
     }
     return result as { success: boolean; printers?: any[]; error?: string };
   } catch (error: any) {
-    return { success: false, printers: [], error: error.message };
+    return { success: false, printers: [], error: toUserFacingErrorMessage(error.message, 'Erro ao listar impressoras') };
   }
 }
 
@@ -368,7 +369,7 @@ export async function getDefaultPrinter(): Promise<{
   try {
     return await window.electronAPI.printers.getDefault();
   } catch (error: any) {
-    return { success: false, printerName: null, port: null, error: error.message };
+    return { success: false, printerName: null, port: null, error: toUserFacingErrorMessage(error.message, 'Erro ao obter impressora padrão') };
   }
 }
 
@@ -383,7 +384,7 @@ export async function testPrinter(printerName?: string | null): Promise<{ succes
   try {
     return await window.electronAPI.printers.test(printerName || null);
   } catch (error: any) {
-    return { success: false, error: error.message };
+    return { success: false, error: toUserFacingErrorMessage(error.message, 'Erro ao testar impressora') };
   }
 }
 

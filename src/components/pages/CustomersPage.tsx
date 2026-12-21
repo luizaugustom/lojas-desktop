@@ -12,6 +12,7 @@ import type { Customer } from '../../types';
 import { PageHelpModal } from '../help/page-help-modal';
 import { customersHelpTitle, customersHelpDescription, customersHelpIcon, getCustomersHelpTabs } from '../help/contents/customers-help';
 import { logger } from '@/lib/logger';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 export default function CustomersPage() {
   const { user, api } = useAuth();
@@ -131,7 +132,7 @@ export default function CustomersPage() {
           <div className="text-destructive">
             <h3 className="font-semibold">Erro ao carregar clientes</h3>
             <p className="text-sm mt-1">
-              {error instanceof Error ? error.message : 'Erro desconhecido'}
+              {getApiErrorMessage(error, 'Erro ao carregar clientes.')}
             </p>
             <p className="text-xs mt-2 opacity-75">
               Se o erro persistir, verifique se as migrações do banco estão atualizadas.

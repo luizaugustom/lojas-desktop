@@ -27,7 +27,7 @@ export function registerScaleHandlers() {
           .filter((line) => line.includes('tty.'))
           .map((line) => ({
             DeviceID: line.trim(),
-            Description: 'Serial Port',
+            Description: 'Porta serial',
             Name: line.trim(),
           }));
         return ports;
@@ -38,7 +38,7 @@ export function registerScaleHandlers() {
           .filter((line) => line.trim())
           .map((line) => ({
             DeviceID: line.trim(),
-            Description: 'Serial Port',
+            Description: 'Porta serial',
             Name: line.trim(),
           }));
         return ports;

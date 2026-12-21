@@ -31,8 +31,8 @@ export function DeleteSellerModal({ isOpen, onClose, onSuccess, seller }: Delete
         onClose();
       } catch (error: any) {
         if (error.response?.status === 400 && 
-            error.response?.data?.message?.includes('uuid is expected')) {
-          toast.error('Operação não disponível: Backend requer UUIDs para esta operação');
+            (error.response?.data?.message?.includes('uuid is expected') || error.response?.data?.message?.includes('identificador válido'))) {
+          toast.error('Operação não disponível: o sistema espera identificadores válidos para esta operação');
         } else {
           handleApiError(error);
         }

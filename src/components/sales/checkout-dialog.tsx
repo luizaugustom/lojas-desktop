@@ -37,6 +37,7 @@ import { logger } from '@/lib/logger';
 import { getLastSelectedSellerId, setLastSelectedSellerId } from '../../lib/last-selected-seller';
 import { NfeSuccessModal, type NfeEmitidaResumo } from '../fiscal/nfe-success-modal';
 import type { CreateSaleDto, PaymentMethod, PaymentMethodDetail, InstallmentData, Seller, Customer } from '../../types';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 export interface InitialClientForCheckout {
   name?: string;
@@ -1140,7 +1141,7 @@ export function CheckoutDialog({ open, onClose, initialClient, onSaleCreated }: 
           toast.success(`Crédito de ${formatCurrency(creditUsed)} aplicado como desconto na venda`);
         } catch (error: any) {
           console.error('[Checkout] Erro ao usar crédito:', error);
-          toast.error(error?.response?.data?.message || 'Erro ao usar crédito. A venda continuará sem crédito.');
+          toast.error(getApiErrorMessage(error, 'Erro ao usar crédito. A venda continuará sem crédito.'));
           // Continuar com a venda mesmo se houver erro ao usar crédito
         }
       }

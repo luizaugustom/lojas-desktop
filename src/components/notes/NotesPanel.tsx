@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import { ConfirmationModal } from '../ui/confirmation-modal';
 import { Skeleton } from '../ui/skeleton';
+import { getApiErrorMessage } from '@/lib/user-facing-error';
 
 export interface NoteItem {
   id: string;
@@ -105,7 +106,7 @@ export function NotesPanel({ open, onOpenChange }: NotesPanelProps) {
       const data = Array.isArray(res.data) ? res.data : res.data?.data ?? [];
       setNotes(data);
     } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Erro ao carregar anotações');
+      toast.error(getApiErrorMessage(e, 'Erro ao carregar anotações'));
       setNotes([]);
     } finally {
       setLoading(false);
@@ -169,7 +170,7 @@ export function NotesPanel({ open, onOpenChange }: NotesPanelProps) {
       resetForm();
       fetchNotes();
     } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Erro ao salvar');
+      toast.error(getApiErrorMessage(e, 'Erro ao salvar'));
     } finally {
       setSaving(false);
     }
@@ -184,7 +185,7 @@ export function NotesPanel({ open, onOpenChange }: NotesPanelProps) {
       setDeleteTarget(null);
       fetchNotes();
     } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Erro ao excluir');
+      toast.error(getApiErrorMessage(e, 'Erro ao excluir'));
     } finally {
       setDeleting(false);
     }
